@@ -2,6 +2,10 @@ package com.example.cofree.model;
 
 public class Movimentacao {
 
+    private int id;
+    private String tipoApi;
+    private boolean valida;
+
     private Tipo tipo;
     private String titulo;
     private double valor;
@@ -11,6 +15,7 @@ public class Movimentacao {
     private String contaDestino;
     private String detalhe;
     private String valorSecundario;
+
     public Movimentacao(
             Tipo tipo,
             String titulo,
@@ -31,6 +36,30 @@ public class Movimentacao {
         this.contaDestino = contaDestino;
         this.detalhe = detalhe;
         this.valorSecundario = valorSecundario;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
+
+    public String getTipoApi() {
+        return tipoApi;
+    }
+
+    public void setTipoApi(String tipoApi) {
+        this.tipoApi = tipoApi;
+    }
+
+    public boolean isValida() {
+        return valida;
+    }
+
+    public void setValida(boolean valida) {
+        this.valida = valida;
     }
 
     public Tipo getTipo() {
@@ -75,6 +104,7 @@ public class Movimentacao {
         TRANSFERENCIA,
         CREDITO,
         RENDIMENTO,
-        ALTERACAO
+        ALTERACAO,
+        PAGAMENTO_FATURA
     }
 }

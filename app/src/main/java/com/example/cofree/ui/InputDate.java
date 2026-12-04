@@ -94,4 +94,14 @@ public class InputDate extends LinearLayout {
         dialog.show();
     }
 
+
+    public String getValue() {
+        return input.getText().toString();
+    }
+
+    public void setValue(String value) {
+        input.setText(value);
+    }
+
+
 }

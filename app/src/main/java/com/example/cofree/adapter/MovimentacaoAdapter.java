@@ -36,45 +36,62 @@ public class MovimentacaoAdapter extends
     public MovimentacaoAdapter(
             Context context,
             List<ItemListaMovimentacao> itens) {
+
         this.context = context;
         this.itens = itens;
     }
 
     @Override
     public int getItemViewType(int position) {
+
         return itens.get(position).getTipoItem()
                 == ItemListaMovimentacao.TipoItem.DATA
-                ? TIPO_DATA : TIPO_MOVIMENTACAO;
+                ? TIPO_DATA
+                : TIPO_MOVIMENTACAO;
     }
 
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(
-            @NonNull ViewGroup parent, int viewType) {
+            @NonNull ViewGroup parent,
+            int viewType) {
 
         LayoutInflater inflater =
                 LayoutInflater.from(parent.getContext());
 
         if (viewType == TIPO_DATA) {
+
             View view = inflater.inflate(
-                    R.layout.item_data_movimentacao, parent, false);
+                    R.layout.item_data_movimentacao,
+                    parent,
+                    false
+            );
+
             return new DataViewHolder(view);
         }
 
         View view = inflater.inflate(
-                R.layout.item_movimentacao, parent, false);
+                R.layout.item_movimentacao,
+                parent,
+                false
+        );
+
         return new MovimentacaoViewHolder(view);
     }
 
-
     @Override
     public void onBindViewHolder(
-            @NonNull RecyclerView.ViewHolder holder, int position) {
+            @NonNull RecyclerView.ViewHolder holder,
+            int position) {
 
         ItemListaMovimentacao item = itens.get(position);
 
         if (holder instanceof DataViewHolder) {
-            ((DataViewHolder) holder).textData.setText(item.getData());
+
+            ((DataViewHolder) holder).textData.setText(
+                    item.getData()
+            );
+
             return;
         }
 
@@ -83,49 +100,68 @@ public class MovimentacaoAdapter extends
 
         Movimentacao movimentacao = item.getMovimentacao();
 
-        movimentacaoHolder.textTitulo.setText(movimentacao.getTitulo());
+        movimentacaoHolder.textTitulo.setText(
+                movimentacao.getTitulo()
+        );
 
         NumberFormat formatoMoeda =
-                NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+                NumberFormat.getCurrencyInstance(
+                        new Locale("pt", "BR")
+                );
 
         movimentacaoHolder.textValor.setText(
-                formatoMoeda.format(movimentacao.getValor()));
+                formatoMoeda.format(movimentacao.getValor())
+        );
 
         int icone;
         int cor;
 
         switch (movimentacao.getTipo()) {
+
             case RECEITA:
+
                 icone = R.drawable.ic_income;
                 cor = R.color.income;
                 break;
 
             case DESPESA:
+
                 icone = R.drawable.ic_expense;
                 cor = R.color.expense;
                 break;
 
             case TRANSFERENCIA:
+
                 icone = R.drawable.ic_transfer;
                 cor = R.color.transfer;
                 break;
 
             case CREDITO:
+
                 icone = R.drawable.ic_credit_card;
                 cor = R.color.credit;
                 break;
 
             case RENDIMENTO:
+
                 icone = R.drawable.ic_income;
                 cor = R.color.income;
                 break;
 
             case ALTERACAO:
+
                 icone = R.drawable.ic_transfer;
                 cor = R.color.transfer;
                 break;
 
+            case PAGAMENTO_FATURA:
+
+                icone = R.drawable.ic_credit_card;
+                cor = R.color.credit;
+                break;
+
             default:
+
                 icone = R.drawable.ic_wallet;
                 cor = R.color.text_secondary;
                 break;
@@ -134,14 +170,17 @@ public class MovimentacaoAdapter extends
         movimentacaoHolder.imageTipo.setImageResource(icone);
 
         movimentacaoHolder.imageTipo.setColorFilter(
-                ContextCompat.getColor(context, cor));
+                ContextCompat.getColor(context, cor)
+        );
 
         movimentacaoHolder.textValor.setTextColor(
-                ContextCompat.getColor(context, cor));
+                ContextCompat.getColor(context, cor)
+        );
 
         String detalhe = movimentacao.getCategoria();
 
         if (movimentacao.getTipo() == Movimentacao.Tipo.TRANSFERENCIA) {
+
             detalhe = movimentacao.getConta();
 
         } else if (
@@ -150,13 +189,23 @@ public class MovimentacaoAdapter extends
 
             detalhe = movimentacao.getDetalhe();
 
-        } else if (movimentacao.getTipo() == Movimentacao.Tipo.CREDITO) {
+        } else if (
+                movimentacao.getTipo() == Movimentacao.Tipo.CREDITO) {
+
             detalhe = movimentacao.getConta();
+
+        } else if (
+                movimentacao.getTipo() == Movimentacao.Tipo.PAGAMENTO_FATURA) {
+
+            detalhe = movimentacao.getDetalhe();
         }
 
         if (detalhe == null || detalhe.isEmpty()) {
+
             movimentacaoHolder.textDetalhe.setVisibility(View.GONE);
+
         } else {
+
             movimentacaoHolder.textDetalhe.setVisibility(View.VISIBLE);
             movimentacaoHolder.textDetalhe.setText(detalhe);
         }
@@ -168,44 +217,77 @@ public class MovimentacaoAdapter extends
 
             secundario = movimentacao.getContaDestino();
 
-        } else if (movimentacao.getTipo() == Movimentacao.Tipo.CREDITO
-                && movimentacao.getDetalhe() != null) {
+        } else if (
+                movimentacao.getTipo() == Movimentacao.Tipo.CREDITO
+                        && movimentacao.getDetalhe() != null) {
 
             secundario = movimentacao.getDetalhe();
         }
 
         if (secundario == null || secundario.isEmpty()) {
+
             movimentacaoHolder.textValorSecundario.setVisibility(View.GONE);
+
         } else {
+
             movimentacaoHolder.textValorSecundario.setVisibility(View.VISIBLE);
             movimentacaoHolder.textValorSecundario.setText(secundario);
         }
 
-        // Clique para abrir a tela de cadastro correspondente
-        movimentacaoHolder.itemView.setOnClickListener(v -> {
+        configurarClique(movimentacaoHolder, movimentacao);
+    }
+
+    private void configurarClique(
+            MovimentacaoViewHolder holder,
+            Movimentacao movimentacao) {
+
+        holder.itemView.setOnClickListener(v -> {
+
             Class<?> activityClass;
+            String extraId;
 
             switch (movimentacao.getTipo()) {
+
                 case RECEITA:
+
                     activityClass = Income.class;
+                    extraId = "income_id";
                     break;
 
                 case DESPESA:
+
                     activityClass = Expense.class;
+                    extraId = "expense_id";
                     break;
+
                 case CREDITO:
+
                     activityClass = CreditCardExpense.class;
+                    extraId = "credit_card_expense_id";
                     break;
 
                 case TRANSFERENCIA:
+
                     activityClass = Transfer.class;
+                    extraId = "transfer_id";
                     break;
 
                 default:
+
+                    // Tipos sem tela de edição implementada.
                     return;
             }
 
-            Intent intent = new Intent(v.getContext(), activityClass);
+            Intent intent = new Intent(
+                    v.getContext(),
+                    activityClass
+            );
+
+            intent.putExtra(
+                    extraId,
+                    movimentacao.getId()
+            );
+
             v.getContext().startActivity(intent);
         });
     }
@@ -216,15 +298,20 @@ public class MovimentacaoAdapter extends
     }
 
     static class DataViewHolder extends RecyclerView.ViewHolder {
+
         TextView textData;
 
         DataViewHolder(@NonNull View itemView) {
             super(itemView);
-            textData = itemView.findViewById(R.id.text_data_movimentacao);
+
+            textData = itemView.findViewById(
+                    R.id.text_data_movimentacao
+            );
         }
     }
 
     static class MovimentacaoViewHolder extends RecyclerView.ViewHolder {
+
         ImageView imageTipo;
         TextView textTitulo;
         TextView textDetalhe;
@@ -234,12 +321,25 @@ public class MovimentacaoAdapter extends
         MovimentacaoViewHolder(@NonNull View itemView) {
             super(itemView);
 
-            imageTipo = itemView.findViewById(R.id.image_tipo_movimentacao);
-            textTitulo = itemView.findViewById(R.id.text_titulo_movimentacao);
-            textDetalhe = itemView.findViewById(R.id.text_detalhe_movimentacao);
-            textValor = itemView.findViewById(R.id.text_valor_movimentacao);
-            textValorSecundario =
-                    itemView.findViewById(R.id.text_valor_secundario);
+            imageTipo = itemView.findViewById(
+                    R.id.image_tipo_movimentacao
+            );
+
+            textTitulo = itemView.findViewById(
+                    R.id.text_titulo_movimentacao
+            );
+
+            textDetalhe = itemView.findViewById(
+                    R.id.text_detalhe_movimentacao
+            );
+
+            textValor = itemView.findViewById(
+                    R.id.text_valor_movimentacao
+            );
+
+            textValorSecundario = itemView.findViewById(
+                    R.id.text_valor_secundario
+            );
         }
     }
 }

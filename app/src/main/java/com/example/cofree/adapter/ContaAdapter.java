@@ -23,15 +23,23 @@ public class ContaAdapter extends RecyclerView.Adapter<ContaAdapter.ContaViewHol
 
     private final Context context;
     private final List<Conta> contas;
-
-    public ContaAdapter(Context context, List<Conta> contas) {
+    private final OnContaClickListener listener;
+    public ContaAdapter(
+            Context context,
+            List<Conta> contas,
+            OnContaClickListener listener
+    ) {
         this.context = context;
         this.contas = contas;
+        this.listener = listener;
     }
 
     @NonNull
     @Override
-    public ContaViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    public ContaViewHolder onCreateViewHolder(
+            @NonNull ViewGroup parent,
+            int viewType
+    ) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_conta, parent, false);
 
@@ -39,7 +47,10 @@ public class ContaAdapter extends RecyclerView.Adapter<ContaAdapter.ContaViewHol
     }
 
     @Override
-    public void onBindViewHolder(@NonNull ContaViewHolder holder, int position) {
+    public void onBindViewHolder(
+            @NonNull ContaViewHolder holder,
+            int position
+    ) {
         Conta conta = contas.get(position);
 
         holder.textNome.setText(conta.getNome());
@@ -61,11 +72,21 @@ public class ContaAdapter extends RecyclerView.Adapter<ContaAdapter.ContaViewHol
         holder.imageIcone.setColorFilter(
                 Color.parseColor(conta.getCor())
         );
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onContaClick(conta);
+            }
+        });
     }
 
     @Override
     public int getItemCount() {
         return contas.size();
+    }
+
+    public interface OnContaClickListener {
+        void onContaClick(Conta conta);
     }
 
     static class ContaViewHolder extends RecyclerView.ViewHolder {

@@ -9,35 +9,40 @@ import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.LinearLayout;
-import android.widget.TableLayout;
-import android.widget.TableRow;
 import android.widget.TextView;
-
 
 import com.example.cofree.R;
 
 public class InputColor extends LinearLayout {
+
     private TextView label;
     private View colorView;
+
+    private String selectedColor = "#FFFFFF";
 
     public InputColor(Context context, AttributeSet attrs) {
         super(context, attrs);
 
-        LayoutInflater.from(context).inflate(R.layout.input_color, this, true);
+        LayoutInflater.from(context).inflate(
+                R.layout.input_color,
+                this,
+                true
+        );
 
         label = findViewById(R.id.input_label);
         colorView = findViewById(R.id.input_color);
 
-        TypedArray attributes = context.obtainStyledAttributes(attrs, R.styleable.InputColor);
+        TypedArray attributes = context.obtainStyledAttributes(
+                attrs,
+                R.styleable.InputColor
+        );
 
-        String labelText = attributes.getString(R.styleable.InputColor_label);
+        String labelText = attributes.getString(
+                R.styleable.InputColor_label
+        );
 
         attributes.recycle();
-
 
         if (labelText == null || labelText.isEmpty()) {
             label.setVisibility(GONE);
@@ -45,7 +50,9 @@ public class InputColor extends LinearLayout {
             label.setText(labelText);
         }
 
-        colorView.setBackgroundColor(Color.WHITE);
+        colorView.setBackgroundColor(
+                Color.parseColor(selectedColor)
+        );
 
         colorView.setOnClickListener(v -> showColorPicker());
     }
@@ -53,36 +60,16 @@ public class InputColor extends LinearLayout {
     private void showColorPicker() {
 
         String[] colors = {
-                "#F44336",
-                "#E91E63",
-                "#9C27B0",
-                "#673AB7",
-                "#3F51B5",
-                "#2196F3",
-                "#03A9F4",
-                "#00BCD4",
-                "#009688",
-                "#4CAF50",
-                "#8BC34A",
-                "#CDDC39",
-                "#E4F824",
-                "#FFEB3B",
-                "#FFC107",
-                "#FF9800",
-                "#FF5722",
-                "#795548",
-                "#9E9E9E",
-                "#607D8B",
-                "#800000",
-                "#FF69B4",
-                "#FF1493",
-                "#7B1FA2",
-                "#00FF00",
-                "#00FFFF",
-                "#0000FF",
-                "#FF00FF",
-                "#FFA500",
-                "#008000"
+                "#F44336", "#E91E63", "#9C27B0",
+                "#673AB7", "#3F51B5", "#2196F3",
+                "#03A9F4", "#00BCD4", "#009688",
+                "#4CAF50", "#8BC34A", "#CDDC39",
+                "#E4F824", "#FFEB3B", "#FFC107",
+                "#FF9800", "#FF5722", "#795548",
+                "#9E9E9E", "#607D8B", "#800000",
+                "#FF69B4", "#FF1493", "#7B1FA2",
+                "#00FF00", "#00FFFF", "#0000FF",
+                "#FF00FF", "#FFA500", "#008000"
         };
 
         LinearLayout list = new LinearLayout(getContext());
@@ -115,7 +102,6 @@ public class InputColor extends LinearLayout {
                     new LinearLayout.LayoutParams(64, 64);
 
             circleParams.setMargins(0, 0, 16, 0);
-
             circle.setLayoutParams(circleParams);
 
             GradientDrawable background = new GradientDrawable();
@@ -135,8 +121,11 @@ public class InputColor extends LinearLayout {
             item.addView(hex);
 
             item.setOnClickListener(v -> {
+
+                selectedColor = color;
+
                 colorView.setBackgroundColor(
-                        Color.parseColor(color)
+                        Color.parseColor(selectedColor)
                 );
 
                 dialog.dismiss();
@@ -148,4 +137,15 @@ public class InputColor extends LinearLayout {
         dialog.show();
     }
 
+    public String getSelectedColor() {
+        return selectedColor;
+    }
+
+    public void setSelectedColor(String color) {
+        selectedColor = color;
+
+        colorView.setBackgroundColor(
+                Color.parseColor(selectedColor)
+        );
+    }
 }

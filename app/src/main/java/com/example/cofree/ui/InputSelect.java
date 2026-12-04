@@ -46,7 +46,9 @@ public class InputSelect extends LinearLayout {
                 R.styleable.InputSelect_hint
         );
 
-        String rightInfoText = attributes.getString(R.styleable.InputSelect_rightInfo);
+        String rightInfoText = attributes.getString(
+                R.styleable.InputSelect_rightInfo
+        );
 
         attributes.recycle();
 
@@ -55,6 +57,7 @@ public class InputSelect extends LinearLayout {
         } else {
             label.setText(labelText);
         }
+
         if (rightInfoText == null || rightInfoText.isEmpty()) {
             rightInfo.setVisibility(GONE);
         } else {
@@ -62,14 +65,12 @@ public class InputSelect extends LinearLayout {
         }
 
         value.setHint(hintText);
-
-
     }
 
     public void setOptions(SelectOption[] options) {
         this.options = options;
 
-        if (options.length > 0) {
+        if (options != null && options.length > 0) {
             selectedOption = options[0];
 
             value.setText(selectedOption.getName());
@@ -83,12 +84,15 @@ public class InputSelect extends LinearLayout {
     }
 
     public void setSelectedId(int id) {
+
         if (options == null) {
             return;
         }
 
         for (SelectOption option : options) {
+
             if (option.getId() == id) {
+
                 selectedOption = option;
                 value.setText(option.getName());
 
@@ -103,6 +107,10 @@ public class InputSelect extends LinearLayout {
 
     private void showOptions(SelectOption[] options) {
 
+        if (options == null || options.length == 0) {
+            return;
+        }
+
         String[] names = new String[options.length];
 
         for (int i = 0; i < options.length; i++) {
@@ -111,12 +119,15 @@ public class InputSelect extends LinearLayout {
 
         new AlertDialog.Builder(getContext())
                 .setItems(names, (dialog, which) -> {
+
                     selectedOption = options[which];
 
                     value.setText(selectedOption.getName());
 
                     if (selectedOption.getRightInfo() != null) {
-                        rightInfo.setText(selectedOption.getRightInfo());
+                        rightInfo.setText(
+                                selectedOption.getRightInfo()
+                        );
                     }
                 })
                 .show();
@@ -125,6 +136,4 @@ public class InputSelect extends LinearLayout {
     public SelectOption getSelectedOption() {
         return selectedOption;
     }
-
-
 }

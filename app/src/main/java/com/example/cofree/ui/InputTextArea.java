@@ -50,4 +50,14 @@ public class InputTextArea extends LinearLayout {
 
         input.setHint(hintText);
     }
+
+    public String getValue() {
+        return input.getText().toString();
+    }
+
+    public void setValue(String value) {
+        input.setText(value);
+    }
+
+
 }
