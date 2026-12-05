@@ -28,7 +28,8 @@ public class CartaoCreditoAdapter
 
     public CartaoCreditoAdapter(
             Context context,
-            List<CartaoCredito> cartoes) {
+            List<CartaoCredito> cartoes
+    ) {
         this.context = context;
         this.cartoes = cartoes;
     }
@@ -37,7 +38,8 @@ public class CartaoCreditoAdapter
     @Override
     public CartaoViewHolder onCreateViewHolder(
             @NonNull ViewGroup parent,
-            int viewType) {
+            int viewType
+    ) {
 
         View view = LayoutInflater.from(context)
                 .inflate(R.layout.item_cartao_credito, parent, false);
@@ -48,7 +50,8 @@ public class CartaoCreditoAdapter
     @Override
     public void onBindViewHolder(
             @NonNull CartaoViewHolder holder,
-            int position) {
+            int position
+    ) {
 
         CartaoCredito cartao = cartoes.get(position);
 
@@ -58,21 +61,27 @@ public class CartaoCreditoAdapter
         holder.textNome.setText(cartao.getNome());
 
         holder.textLimiteTotal.setText(
-                formatoMoeda.format(cartao.getLimiteTotal()));
+                formatoMoeda.format(cartao.getLimiteTotal())
+        );
 
         holder.textLimiteUsado.setText(
-                formatoMoeda.format(cartao.getLimiteUsado()));
+                formatoMoeda.format(cartao.getLimiteUsado())
+        );
 
         holder.textLimiteDisponivel.setText(
-                formatoMoeda.format(cartao.getLimiteDisponivel()));
+                formatoMoeda.format(cartao.getLimiteDisponivel())
+        );
 
         // Bandeira do cartão
         int recursoBandeira = obterBandeira(cartao.getBandeira());
 
         if (recursoBandeira != 0) {
+
             holder.imageBandeira.setImageResource(recursoBandeira);
             holder.imageBandeira.setVisibility(View.VISIBLE);
+
         } else {
+
             holder.imageBandeira.setVisibility(View.INVISIBLE);
         }
 
@@ -92,6 +101,7 @@ public class CartaoCreditoAdapter
 
         usadoParams.width = 0;
         usadoParams.weight = (float) percentualUsado;
+
         holder.barraUsado.setLayoutParams(usadoParams);
 
         LinearLayout.LayoutParams disponivelParams =
@@ -100,20 +110,31 @@ public class CartaoCreditoAdapter
 
         disponivelParams.width = 0;
         disponivelParams.weight = (float) percentualDisponivel;
+
         holder.barraDisponivel.setLayoutParams(disponivelParams);
 
+        // Abrir detalhes do cartão selecionado
         holder.itemView.setOnClickListener(v -> {
-            Intent intent = new Intent(context, CreditCardDetails.class);
+
+            Intent intent = new Intent(
+                    context,
+                    CreditCardDetails.class
+            );
+
+            intent.putExtra("card_id", cartao.getId());
+
             context.startActivity(intent);
         });
     }
 
     private int obterBandeira(String bandeira) {
+
         if (bandeira == null) {
             return 0;
         }
 
         switch (bandeira.toUpperCase(Locale.ROOT)) {
+
             case "VISA":
                 return R.drawable.ic_credit_card;
 
@@ -133,26 +154,45 @@ public class CartaoCreditoAdapter
     static class CartaoViewHolder extends RecyclerView.ViewHolder {
 
         ImageView imageBandeira;
+
         TextView textNome;
         TextView textLimiteTotal;
         TextView textLimiteUsado;
         TextView textLimiteDisponivel;
+
         View barraUsado;
         View barraDisponivel;
 
         public CartaoViewHolder(@NonNull View itemView) {
             super(itemView);
 
-            imageBandeira = itemView.findViewById(R.id.image_bandeira);
-            textNome = itemView.findViewById(R.id.text_nome_cartao);
-            textLimiteTotal = itemView.findViewById(R.id.text_limite_total);
-            textLimiteUsado = itemView.findViewById(R.id.text_limite_usado);
-            textLimiteDisponivel =
-                    itemView.findViewById(R.id.text_limite_disponivel);
+            imageBandeira = itemView.findViewById(
+                    R.id.image_bandeira
+            );
 
-            barraUsado = itemView.findViewById(R.id.barra_limite_usado);
-            barraDisponivel =
-                    itemView.findViewById(R.id.barra_limite_disponivel);
+            textNome = itemView.findViewById(
+                    R.id.text_nome_cartao
+            );
+
+            textLimiteTotal = itemView.findViewById(
+                    R.id.text_limite_total
+            );
+
+            textLimiteUsado = itemView.findViewById(
+                    R.id.text_limite_usado
+            );
+
+            textLimiteDisponivel = itemView.findViewById(
+                    R.id.text_limite_disponivel
+            );
+
+            barraUsado = itemView.findViewById(
+                    R.id.barra_limite_usado
+            );
+
+            barraDisponivel = itemView.findViewById(
+                    R.id.barra_limite_disponivel
+            );
         }
     }
 }

@@ -30,19 +30,20 @@
             android:id="@+id/header_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="Cartão de crédito"
+            android:text="Novo cartão"
             android:textSize="24sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
+
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:fillViewport="true"
         android:paddingHorizontal="24dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -53,7 +54,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
-
 
             <com.example.cofree.ui.Input
                 android:id="@+id/input_nome"
@@ -83,21 +83,24 @@
                 app:label="Fechamento da fatura" />
 
             <com.example.cofree.ui.Input
-                android:id="@+id/input_vencimenot"
+                android:id="@+id/input_vencimento"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:hint="Ex: 15"
                 app:label="Vencimento da fatura" />
-
 
             <com.example.cofree.ui.TextButton
                 android:id="@+id/button_excluir"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:visibility="gone"
                 app:text="Excluir cartão"
                 app:type="red" />
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="88dp" />
 
         </LinearLayout>
 
@@ -115,6 +118,5 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:shapeAppearanceOverlay="@style/ShapeAppearance.Cofree.Circle" />
-
 
 </androidx.constraintlayout.widget.ConstraintLayout>
