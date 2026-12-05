@@ -7,7 +7,6 @@ import com.example.cofree.model.TransactionReport;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -24,25 +23,11 @@ public class TransactionParser {
 
         TransactionReport report = new TransactionReport();
 
-        report.setIncomeAmount(
-                reportJson.optDouble("incomeAmount", 0)
-        );
-
-        report.setExpenseAmount(
-                reportJson.optDouble("expenseAmount", 0)
-        );
-
-        report.setCreditExpenseAmount(
-                reportJson.optDouble("creditExpenseAmount", 0)
-        );
-
-        report.setYieldAmount(
-                reportJson.optDouble("yieldAmount", 0)
-        );
-
-        report.setTotal(
-                reportJson.optDouble("total", 0)
-        );
+        report.setIncomeAmount(reportJson.optDouble("incomeAmount", 0));
+        report.setExpenseAmount(reportJson.optDouble("expenseAmount", 0));
+        report.setCreditExpenseAmount(reportJson.optDouble("creditExpenseAmount", 0));
+        report.setYieldAmount(reportJson.optDouble("yieldAmount", 0));
+        report.setTotal(reportJson.optDouble("total", 0));
 
         JSONArray grupos = response.getJSONArray("transactions");
 
@@ -113,11 +98,13 @@ public class TransactionParser {
         }
 
         Movimentacao.Tipo tipo;
+
         String categoria = null;
         String conta = null;
         String contaDestino = null;
         String detalhe = null;
         String valorSecundario = null;
+        String detalheTerciario = null;
 
         switch (tipoApi) {
 
@@ -178,14 +165,16 @@ public class TransactionParser {
 
                 categoria = getTitle(category);
 
-                conta = metadata.optString("card", null);
+                conta = getCardName(metadata);
 
                 if (installments != null) {
 
                     int number = installments.optInt("number");
                     int total = installments.optInt("total");
 
-                    detalhe = number + "/" + total;
+                    if (total > 0) {
+                        detalhe = number + "/" + total;
+                    }
                 }
 
                 if (invoice != null) {
@@ -194,7 +183,8 @@ public class TransactionParser {
                             invoice.optString("reference_month", "");
 
                     if (!referencia.isEmpty()) {
-                        valorSecundario = "Fatura: " + referencia;
+                        valorSecundario =
+                                "Fatura de " + formatarReferencia(referencia);
                     }
                 }
 
@@ -216,10 +206,16 @@ public class TransactionParser {
                 detalhe = days + " dias";
 
                 valorSecundario = String.format(
-                        Locale.getDefault(),
+                        new Locale("pt", "BR"),
                         "%.2f%%",
                         percent
                 );
+
+                if (conta != null && !conta.isEmpty()) {
+                    detalheTerciario = conta + " · " + detalhe;
+                } else {
+                    detalheTerciario = detalhe;
+                }
 
                 break;
             }
@@ -236,12 +232,15 @@ public class TransactionParser {
                 double oldBalance = metadata.optDouble("old_balance", 0);
                 double newBalance = metadata.optDouble("new_balance", 0);
 
-                detalhe = String.format(
-                        Locale.getDefault(),
-                        "R$ %.2f → R$ %.2f",
-                        oldBalance,
-                        newBalance
-                );
+                // O valor principal exibido será o novo saldo.
+                valor = newBalance;
+
+                detalhe = "Alteração de saldo";
+
+                // O saldo anterior será exibido abaixo, tachado.
+                valorSecundario = java.text.NumberFormat
+                        .getCurrencyInstance(new Locale("pt", "BR"))
+                        .format(oldBalance);
 
                 break;
             }
@@ -294,6 +293,7 @@ public class TransactionParser {
         movimentacao.setId(id);
         movimentacao.setTipoApi(tipoApi);
         movimentacao.setValida(valida);
+        movimentacao.setDetalheTerciario(detalheTerciario);
 
         return movimentacao;
     }
@@ -305,6 +305,34 @@ public class TransactionParser {
         }
 
         return json.optString("title", null);
+    }
+
+    private static String getCardName(JSONObject metadata) {
+
+        Object card = metadata.opt("card");
+
+        if (card instanceof JSONObject) {
+            return getTitle((JSONObject) card);
+        }
+
+        if (card != null && !card.toString().equals("null")) {
+            return card.toString();
+        }
+
+        return null;
+    }
+
+    private static String formatarReferencia(String referencia) {
+
+        // A API pode retornar a referência como yyyy-MM.
+        if (referencia.matches("\\d{4}-\\d{2}")) {
+
+            String[] partes = referencia.split("-");
+
+            return partes[1] + "/" + partes[0];
+        }
+
+        return referencia;
     }
 
     public static class Result {

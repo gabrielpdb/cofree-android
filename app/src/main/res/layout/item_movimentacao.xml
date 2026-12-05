@@ -18,6 +18,7 @@
             android:padding="6dp"
             android:src="@drawable/ic_wallet" />
 
+        <!-- Informações à esquerda -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -31,19 +32,31 @@
                 android:layout_height="wrap_content"
                 android:text="Despesa"
                 android:textColor="@color/text_primary"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <TextView
                 android:id="@+id/text_detalhe_movimentacao"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="3dp"
+                android:text="Conta"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/text_extra_movimentacao"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:text="Categoria"
                 android:textColor="@color/text_secondary"
-                android:textSize="16sp" />
+                android:textSize="12sp"
+                android:visibility="gone" />
 
         </LinearLayout>
 
+        <!-- Informações à direita -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -56,16 +69,26 @@
                 android:layout_height="wrap_content"
                 android:text="R$ 100,00"
                 android:textColor="@color/expense"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <TextView
                 android:id="@+id/text_valor_secundario"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="3dp"
                 android:text="Carteira"
                 android:textColor="@color/text_secondary"
-                android:textSize="16sp"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/text_terciario_movimentacao"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Informação adicional"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
                 android:visibility="gone" />
 
         </LinearLayout>

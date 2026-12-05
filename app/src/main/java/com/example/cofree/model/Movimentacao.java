@@ -15,6 +15,7 @@ public class Movimentacao {
     private String contaDestino;
     private String detalhe;
     private String valorSecundario;
+    private String detalheTerciario;
 
     public Movimentacao(
             Tipo tipo,
@@ -96,6 +97,14 @@ public class Movimentacao {
 
     public String getValorSecundario() {
         return valorSecundario;
+    }
+
+    public String getDetalheTerciario() {
+        return detalheTerciario;
+    }
+
+    public void setDetalheTerciario(String detalheTerciario) {
+        this.detalheTerciario = detalheTerciario;
     }
 
     public enum Tipo {

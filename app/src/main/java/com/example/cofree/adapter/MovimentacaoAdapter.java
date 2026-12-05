@@ -2,6 +2,7 @@ package com.example.cofree.adapter;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -100,14 +101,14 @@ public class MovimentacaoAdapter extends
 
         Movimentacao movimentacao = item.getMovimentacao();
 
-        movimentacaoHolder.textTitulo.setText(
-                movimentacao.getTitulo()
-        );
-
         NumberFormat formatoMoeda =
                 NumberFormat.getCurrencyInstance(
                         new Locale("pt", "BR")
                 );
+
+        movimentacaoHolder.textTitulo.setText(
+                movimentacao.getTitulo()
+        );
 
         movimentacaoHolder.textValor.setText(
                 formatoMoeda.format(movimentacao.getValor())
@@ -193,64 +194,151 @@ public class MovimentacaoAdapter extends
                 ContextCompat.getColor(context, cor)
         );
 
-        String detalhe = movimentacao.getCategoria();
-
-        if (movimentacao.getTipo() == Movimentacao.Tipo.TRANSFERENCIA) {
-
-            detalhe = movimentacao.getConta();
-
-        } else if (
-                movimentacao.getTipo() == Movimentacao.Tipo.RENDIMENTO
-                        || movimentacao.getTipo() == Movimentacao.Tipo.ALTERACAO) {
-
-            detalhe = movimentacao.getDetalhe();
-
-        } else if (
-                movimentacao.getTipo() == Movimentacao.Tipo.CREDITO) {
-
-            detalhe = movimentacao.getConta();
-
-        } else if (
-                movimentacao.getTipo() == Movimentacao.Tipo.PAGAMENTO_FATURA) {
-
-            detalhe = movimentacao.getDetalhe();
-        }
-
-        if (detalhe == null || detalhe.isEmpty()) {
-
-            movimentacaoHolder.textDetalhe.setVisibility(View.GONE);
-
-        } else {
-
-            movimentacaoHolder.textDetalhe.setVisibility(View.VISIBLE);
-            movimentacaoHolder.textDetalhe.setText(detalhe);
-        }
-
-        String secundario = movimentacao.getValorSecundario();
-
-        if (movimentacao.getTipo() == Movimentacao.Tipo.TRANSFERENCIA
-                && movimentacao.getContaDestino() != null) {
-
-            secundario = movimentacao.getContaDestino();
-
-        } else if (
-                movimentacao.getTipo() == Movimentacao.Tipo.CREDITO
-                        && movimentacao.getDetalhe() != null) {
-
-            secundario = movimentacao.getDetalhe();
-        }
-
-        if (secundario == null || secundario.isEmpty()) {
-
-            movimentacaoHolder.textValorSecundario.setVisibility(View.GONE);
-
-        } else {
-
-            movimentacaoHolder.textValorSecundario.setVisibility(View.VISIBLE);
-            movimentacaoHolder.textValorSecundario.setText(secundario);
-        }
+        configurarInformacoes(
+                movimentacaoHolder,
+                movimentacao
+        );
 
         configurarClique(movimentacaoHolder, movimentacao);
+    }
+
+    private void configurarInformacoes(
+            MovimentacaoViewHolder holder,
+            Movimentacao movimentacao) {
+
+        String titulo = movimentacao.getTitulo();
+
+        String detalheEsquerdo = null;
+        String extraEsquerdo = null;
+
+        String secundarioDireito = null;
+        String terciarioDireito = null;
+
+        switch (movimentacao.getTipo()) {
+
+            case RECEITA:
+            case DESPESA:
+
+                // Valor à direita e conta logo abaixo.
+                secundarioDireito = movimentacao.getConta();
+
+                // Categoria permanece à esquerda.
+                detalheEsquerdo = movimentacao.getCategoria();
+
+                break;
+
+            case RENDIMENTO:
+
+                // Percentual abaixo do valor.
+                secundarioDireito = movimentacao.getValorSecundario();
+
+                // Conta e quantidade de dias na terceira linha.
+                terciarioDireito = movimentacao.getDetalheTerciario();
+
+                break;
+
+            case CREDITO:
+
+                // Exemplo: Bar bacon honky tonk (1/1).
+                if (movimentacao.getDetalhe() != null
+                        && !movimentacao.getDetalhe().isEmpty()) {
+
+                    titulo += " (" + movimentacao.getDetalhe() + ")";
+                }
+
+                // Cartão à esquerda.
+                detalheEsquerdo = movimentacao.getConta();
+
+                // Categoria abaixo do cartão.
+                extraEsquerdo = movimentacao.getCategoria();
+
+                // Fatura à direita.
+                secundarioDireito = movimentacao.getValorSecundario();
+
+                break;
+
+            case TRANSFERENCIA:
+
+                detalheEsquerdo = movimentacao.getConta();
+                secundarioDireito = movimentacao.getContaDestino();
+
+                break;
+
+            case ALTERACAO:
+
+                // Nome da conta como título.
+                titulo = movimentacao.getConta();
+
+                // Identificação da movimentação.
+                detalheEsquerdo = "Alteração de saldo";
+
+                // Saldo anterior à direita, abaixo do novo saldo.
+                secundarioDireito = movimentacao.getValorSecundario();
+
+                break;
+
+            case PAGAMENTO_FATURA:
+
+                detalheEsquerdo = movimentacao.getDetalhe();
+                secundarioDireito = movimentacao.getValorSecundario();
+                terciarioDireito = movimentacao.getConta();
+
+                break;
+        }
+
+        holder.textTitulo.setText(titulo);
+
+        configurarTexto(
+                holder.textDetalhe,
+                detalheEsquerdo
+        );
+
+        configurarTexto(
+                holder.textExtra,
+                extraEsquerdo
+        );
+
+        configurarTexto(
+                holder.textValorSecundario,
+                secundarioDireito
+        );
+
+        configurarTexto(
+                holder.textTerciario,
+                terciarioDireito
+        );
+
+        // Aplica tachado somente ao saldo anterior de alterações.
+        if (movimentacao.getTipo() == Movimentacao.Tipo.ALTERACAO) {
+
+            holder.textValorSecundario.setPaintFlags(
+                    holder.textValorSecundario.getPaintFlags()
+                            | Paint.STRIKE_THRU_TEXT_FLAG
+            );
+
+        } else {
+
+            // Evita que o tachado permaneça em outros itens reciclados.
+            holder.textValorSecundario.setPaintFlags(
+                    holder.textValorSecundario.getPaintFlags()
+                            & ~Paint.STRIKE_THRU_TEXT_FLAG
+            );
+        }
+    }
+
+    private void configurarTexto(
+            TextView textView,
+            String texto) {
+
+        if (texto == null || texto.trim().isEmpty()) {
+
+            textView.setVisibility(View.GONE);
+
+        } else {
+
+            textView.setText(texto);
+            textView.setVisibility(View.VISIBLE);
+        }
     }
 
     private void configurarClique(
@@ -290,7 +378,6 @@ public class MovimentacaoAdapter extends
 
                 default:
 
-                    // Tipos sem tela de edição implementada.
                     return;
             }
 
@@ -329,10 +416,14 @@ public class MovimentacaoAdapter extends
     static class MovimentacaoViewHolder extends RecyclerView.ViewHolder {
 
         ImageView imageTipo;
+
         TextView textTitulo;
         TextView textDetalhe;
+        TextView textExtra;
+
         TextView textValor;
         TextView textValorSecundario;
+        TextView textTerciario;
 
         MovimentacaoViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -349,12 +440,20 @@ public class MovimentacaoAdapter extends
                     R.id.text_detalhe_movimentacao
             );
 
+            textExtra = itemView.findViewById(
+                    R.id.text_extra_movimentacao
+            );
+
             textValor = itemView.findViewById(
                     R.id.text_valor_movimentacao
             );
 
             textValorSecundario = itemView.findViewById(
                     R.id.text_valor_secundario
+            );
+
+            textTerciario = itemView.findViewById(
+                    R.id.text_terciario_movimentacao
             );
         }
     }
