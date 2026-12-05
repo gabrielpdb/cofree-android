@@ -115,6 +115,7 @@ public class MovimentacaoAdapter extends
 
         int icone;
         int cor;
+        boolean usarCorOriginal = false;
 
         switch (movimentacao.getTipo()) {
 
@@ -144,20 +145,28 @@ public class MovimentacaoAdapter extends
 
             case RENDIMENTO:
 
-                icone = R.drawable.ic_income;
+                if (movimentacao.getValor() >= 0) {
+                    icone = R.drawable.ic_yield;
+                } else {
+                    icone = R.drawable.ic_negative_yield;
+                }
+
                 cor = R.color.income;
+                usarCorOriginal = true;
                 break;
 
             case ALTERACAO:
 
-                icone = R.drawable.ic_transfer;
+                icone = R.drawable.ic_balance_change;
                 cor = R.color.transfer;
+                usarCorOriginal = true;
                 break;
 
             case PAGAMENTO_FATURA:
 
-                icone = R.drawable.ic_credit_card;
+                icone = R.drawable.ic_invoice;
                 cor = R.color.credit;
+                usarCorOriginal = true;
                 break;
 
             default:
@@ -169,9 +178,16 @@ public class MovimentacaoAdapter extends
 
         movimentacaoHolder.imageTipo.setImageResource(icone);
 
-        movimentacaoHolder.imageTipo.setColorFilter(
-                ContextCompat.getColor(context, cor)
-        );
+        if (usarCorOriginal) {
+
+            movimentacaoHolder.imageTipo.clearColorFilter();
+
+        } else {
+
+            movimentacaoHolder.imageTipo.setColorFilter(
+                    ContextCompat.getColor(context, cor)
+            );
+        }
 
         movimentacaoHolder.textValor.setTextColor(
                 ContextCompat.getColor(context, cor)
