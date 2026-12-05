@@ -1,68 +1,224 @@
 package com.example.cofree.activities;
 
 import android.os.Bundle;
-import android.widget.ImageView;
+import android.view.View;
+import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.example.cofree.R;
+import com.example.cofree.model.Categoria;
 import com.example.cofree.model.SelectOption;
+import com.example.cofree.repository.CategoriaRepository;
 import com.example.cofree.ui.Input;
 import com.example.cofree.ui.InputColor;
 import com.example.cofree.ui.InputSelect;
-import com.example.cofree.ui.TextButton;
+
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Category extends AppCompatActivity {
 
-    ImageView buttonBack;
-    InputSelect inputTipo;
-    Input inputNome;
-    InputColor inputCor;
-    TextButton buttonExcluir;
-    FloatingActionButton buttonSalvar;
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+    private InputSelect inputTipo;
+    private Input inputNome;
+    private InputColor inputCor;
+    private View buttonExcluir;
+    private FloatingActionButton buttonSalvar;
+    private CategoriaRepository repository;
+    private int categoryId = -1;
+    private Categoria.TipoCategoria tipoSelecionado =
+            Categoria.TipoCategoria.RECEITA;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_category);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
 
-        buttonBack = findViewById(R.id.button_back);
-        buttonExcluir = findViewById(R.id.button_excluir);
-        buttonSalvar = findViewById(R.id.button_salvar);
-
-        buttonBack.setOnClickListener(v -> {
-            finish();
-        });
-
-        buttonSalvar.setOnClickListener(v -> {
-            Toast.makeText(this, "Botão salvar clicado", Toast.LENGTH_SHORT).show();
-        });
-        buttonExcluir.setOnClickListener(v -> {
-            Toast.makeText(this, "Botão excluir clicado", Toast.LENGTH_SHORT).show();
-        });
+        repository = new CategoriaRepository(this);
 
         inputTipo = findViewById(R.id.input_tipo);
         inputNome = findViewById(R.id.input_nome);
         inputCor = findViewById(R.id.input_cor);
+        buttonExcluir = findViewById(R.id.button_excluir);
+        buttonSalvar = findViewById(R.id.button_salvar);
 
+        findViewById(R.id.button_back).setOnClickListener(v -> finish());
+
+        configurarTipo();
+        carregarDadosRecebidos();
+
+        buttonSalvar.setOnClickListener(v -> salvarCategoria());
+
+        buttonExcluir.setOnClickListener(v -> confirmarExclusao());
+    }
+
+    private void configurarTipo() {
         inputTipo.setOptions(new SelectOption[]{
                 new SelectOption(1, "Receita"),
-                new SelectOption(2, "Despesa"),
+                new SelectOption(2, "Despesa")
         });
-        inputTipo.setSelectedId(1);
+
+        inputTipo.setSelectedId(
+                tipoSelecionado == Categoria.TipoCategoria.RECEITA ? 1 : 2
+        );
+
+        inputTipo.setOnClickListener(v -> {
+            if (categoryId != -1) {
+                Toast.makeText(
+                        this,
+                        "Não é possível alterar o tipo de uma categoria existente.",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        });
+    }
+
+    private void carregarDadosRecebidos() {
+        categoryId = getIntent().getIntExtra("category_id", -1);
+
+        int tipo = getIntent().getIntExtra("category_type", 1);
+
+        tipoSelecionado = tipo == 2
+                ? Categoria.TipoCategoria.DESPESA
+                : Categoria.TipoCategoria.RECEITA;
+
+        inputTipo.setSelectedId(tipo);
+
+        if (categoryId != -1) {
+            inputNome.setValue(
+                    getIntent().getStringExtra("category_name")
+            );
+
+            String cor = getIntent().getStringExtra("category_color");
+
+            if (cor != null && !cor.isEmpty()) {
+                inputCor.setSelectedColor(cor);
+            }
+
+            buttonExcluir.setVisibility(View.VISIBLE);
+
+            TextView headerTitle = findViewById(R.id.header_title);
+            if (headerTitle != null) {
+                headerTitle.setText("Editar categoria");
+            }
+
+        } else {
+            buttonExcluir.setVisibility(View.GONE);
+
+            TextView headerTitle = findViewById(R.id.header_title);
+            if (headerTitle != null) {
+                headerTitle.setText("Nova categoria");
+            }
+        }
+    }
+
+    private void salvarCategoria() {
+        String nome = inputNome.getValue().trim();
+        String cor = inputCor.getSelectedColor();
+
+        if (nome.isEmpty()) {
+            inputNome.setError("Informe o nome da categoria.");
+            return;
+        }
+
+        inputNome.clearError();
+
+        executor.execute(() -> {
+            try {
+                if (categoryId == -1) {
+                    repository.criarCategoria(
+                            tipoSelecionado,
+                            nome,
+                            cor
+                    );
+                } else {
+                    repository.atualizarCategoria(
+                            tipoSelecionado,
+                            categoryId,
+                            nome,
+                            cor
+                    );
+                }
+
+                runOnUiThread(() -> {
+                    Toast.makeText(
+                            this,
+                            categoryId == -1
+                                    ? "Categoria cadastrada com sucesso!"
+                                    : "Categoria atualizada com sucesso!",
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    finish();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() ->
+                        Toast.makeText(
+                                this,
+                                "Erro ao salvar categoria: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show()
+                );
+            }
+        });
+    }
+
+    private void confirmarExclusao() {
+        new AlertDialog.Builder(this)
+                .setTitle("Excluir categoria")
+                .setMessage("Tem certeza que deseja excluir esta categoria?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Excluir", (dialog, which) ->
+                        excluirCategoria()
+                )
+                .show();
+    }
 
 
+    private void excluirCategoria() {
+        buttonExcluir.setEnabled(false);
+
+        executor.execute(() -> {
+            try {
+                repository.excluirCategoria(
+                        tipoSelecionado,
+                        categoryId
+                );
+
+                runOnUiThread(() -> {
+                    Toast.makeText(
+                            this,
+                            "Categoria excluída com sucesso!",
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                    finish();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    buttonExcluir.setEnabled(true);
+
+                    Toast.makeText(
+                            this,
+                            e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdown();
     }
 }

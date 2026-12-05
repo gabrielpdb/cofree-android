@@ -1,5 +1,6 @@
 package com.example.cofree.adapter;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,9 +19,13 @@ public class CategoriaAdapter
         extends RecyclerView.Adapter<CategoriaAdapter.CategoriaViewHolder> {
 
     private final List<Categoria> categorias;
-
-    public CategoriaAdapter(List<Categoria> categorias) {
+    private final OnCategoriaClickListener listener;
+    public CategoriaAdapter(
+            List<Categoria> categorias,
+            OnCategoriaClickListener listener
+    ) {
         this.categorias = categorias;
+        this.listener = listener;
     }
 
     @NonNull
@@ -44,22 +49,28 @@ public class CategoriaAdapter
 
         try {
             holder.viewCor.setBackgroundTintList(
-                    android.content.res.ColorStateList.valueOf(
-                            Color.parseColor(categoria.getCor())
-                    )
+                    ColorStateList.valueOf(Color.parseColor(categoria.getCor()))
             );
         } catch (IllegalArgumentException e) {
             holder.viewCor.setBackgroundTintList(
-                    android.content.res.ColorStateList.valueOf(
-                            Color.GRAY
-                    )
+                    ColorStateList.valueOf(Color.GRAY)
             );
         }
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onCategoriaClick(categoria);
+            }
+        });
     }
 
     @Override
     public int getItemCount() {
         return categorias.size();
+    }
+
+    public interface OnCategoriaClickListener {
+        void onCategoriaClick(Categoria categoria);
     }
 
     static class CategoriaViewHolder extends RecyclerView.ViewHolder {

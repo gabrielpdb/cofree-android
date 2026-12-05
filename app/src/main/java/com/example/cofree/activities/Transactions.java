@@ -77,7 +77,13 @@ public class Transactions extends AppCompatActivity {
         inicializarComponentes();
         configurarEventos();
 
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         carregarMovimentacoes();
+        
     }
 
     private void inicializarComponentes() {

@@ -2,141 +2,195 @@ package com.example.cofree.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.cofree.R;
 import com.example.cofree.adapter.CategoriaAdapter;
 import com.example.cofree.model.Categoria;
-import com.google.android.material.button.MaterialButton;
+import com.example.cofree.repository.CategoriaRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Categories extends AppCompatActivity {
+
+    private final List<Categoria> todasCategorias = new ArrayList<>();
+    private final List<Categoria> categoriasExibidas = new ArrayList<>();
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+    private RecyclerView recyclerCategorias;
+    private Button buttonReceitas;
+    private Button buttonDespesas;
+    private CategoriaRepository repository;
+    private CategoriaAdapter adapter;
+    private Categoria.TipoCategoria tipoSelecionado =
+            Categoria.TipoCategoria.RECEITA;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_categories);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
 
+        repository = new CategoriaRepository(this);
 
         ImageView buttonBack = findViewById(R.id.button_back);
         ImageView buttonAddCategory = findViewById(R.id.button_add_category);
 
-        buttonBack.setOnClickListener(v -> {
-            finish();
-        });
+        buttonReceitas = findViewById(R.id.button_receitas);
+        buttonDespesas = findViewById(R.id.button_despesas);
+        recyclerCategorias = findViewById(R.id.recycler_categorias);
+
+        recyclerCategorias.setLayoutManager(
+                new LinearLayoutManager(this)
+        );
+
+        adapter = new CategoriaAdapter(
+                categoriasExibidas,
+                categoria -> abrirEdicao(categoria)
+        );
+
+        recyclerCategorias.setAdapter(adapter);
+
+        buttonBack.setOnClickListener(v -> finish());
 
         buttonAddCategory.setOnClickListener(v -> {
             Intent intent = new Intent(this, Category.class);
+            intent.putExtra("category_type",
+                    tipoSelecionado == Categoria.TipoCategoria.RECEITA ? 1 : 2);
             startActivity(intent);
         });
 
-
-        RecyclerView recyclerCategorias = findViewById(R.id.recycler_categorias);
-
-        MaterialButton buttonReceitas = findViewById(R.id.button_receitas);
-        MaterialButton buttonDespesas = findViewById(R.id.button_despesas);
-
-        List<Categoria> todasCategorias = new ArrayList<>();
-
-        todasCategorias.add(new Categoria(
-                1, "Salário", "#007BFF", Categoria.TipoCategoria.RECEITA
-        ));
-        todasCategorias.add(new Categoria(
-                2, "Rendimentos", "#00A443", Categoria.TipoCategoria.RECEITA
-        ));
-        todasCategorias.add(new Categoria(
-                3, "Extra", "#FF830F", Categoria.TipoCategoria.RECEITA
-        ));
-        todasCategorias.add(new Categoria(
-                4, "Alimentação", "#F64141", Categoria.TipoCategoria.DESPESA
-        ));
-        todasCategorias.add(new Categoria(
-                5, "Transporte", "#9C27B0", Categoria.TipoCategoria.DESPESA
-        ));
-
-        List<Categoria> categoriasExibidas = new ArrayList<>();
-
-        CategoriaAdapter adapter = new CategoriaAdapter(categoriasExibidas);
-
-        recyclerCategorias.setLayoutManager(new LinearLayoutManager(this));
-        recyclerCategorias.setAdapter(adapter);
-
         buttonReceitas.setOnClickListener(v -> {
-            filtrarCategorias(todasCategorias, categoriasExibidas,
-                    adapter, Categoria.TipoCategoria.RECEITA);
-
-            atualizarEstiloBotoes(
-                    buttonReceitas, buttonDespesas, R.color.income);
+            tipoSelecionado = Categoria.TipoCategoria.RECEITA;
+            atualizarSelecaoBotoes();
+            filtrarCategorias();
         });
 
         buttonDespesas.setOnClickListener(v -> {
-            filtrarCategorias(todasCategorias, categoriasExibidas,
-                    adapter, Categoria.TipoCategoria.DESPESA);
-
-            atualizarEstiloBotoes(
-                    buttonDespesas, buttonReceitas, R.color.expense);
+            tipoSelecionado = Categoria.TipoCategoria.DESPESA;
+            atualizarSelecaoBotoes();
+            filtrarCategorias();
         });
 
-        // Exibe receitas inicialmente
         buttonReceitas.performClick();
-
     }
 
-
-    private void atualizarEstiloBotoes(
-            MaterialButton selecionado,
-            MaterialButton naoSelecionado,
-            int corSelecionado) {
-
-        selecionado.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(
-                        getColor(corSelecionado)
-                )
-        );
-
-        selecionado.setTextColor(getColor(R.color.text_primary));
-
-        naoSelecionado.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(
-                        getColor(R.color.surface)
-                )
-        );
-
-        naoSelecionado.setTextColor(getColor(R.color.text_primary));
+    @Override
+    protected void onResume() {
+        super.onResume();
+        carregarCategorias();
     }
 
+    private void carregarCategorias() {
+        executor.execute(() -> {
+            try {
+                List<Categoria> receitas = repository.getCategorias(
+                        Categoria.TipoCategoria.RECEITA
+                );
 
-    private void filtrarCategorias(
-            List<Categoria> todas,
-            List<Categoria> exibidas,
-            CategoriaAdapter adapter,
-            Categoria.TipoCategoria tipo) {
+                List<Categoria> despesas = repository.getCategorias(
+                        Categoria.TipoCategoria.DESPESA
+                );
 
-        exibidas.clear();
+                runOnUiThread(() -> {
+                    todasCategorias.clear();
+                    todasCategorias.addAll(receitas);
+                    todasCategorias.addAll(despesas);
 
-        for (Categoria categoria : todas) {
-            if (categoria.getTipo() == tipo) {
-                exibidas.add(categoria);
+                    filtrarCategorias();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() ->
+                        Toast.makeText(
+                                this,
+                                "Erro ao carregar categorias: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show()
+                );
+            }
+        });
+    }
+
+    private void filtrarCategorias() {
+        categoriasExibidas.clear();
+
+        for (Categoria categoria : todasCategorias) {
+            if (categoria.getTipo() == tipoSelecionado) {
+                categoriasExibidas.add(categoria);
             }
         }
 
         adapter.notifyDataSetChanged();
     }
 
+    private void atualizarSelecaoBotoes() {
+        boolean receitasSelecionadas =
+                tipoSelecionado == Categoria.TipoCategoria.RECEITA;
+
+        int corReceitas = receitasSelecionadas
+                ? R.color.income
+                : R.color.surface;
+
+        int corDespesas = receitasSelecionadas
+                ? R.color.surface
+                : R.color.expense;
+
+        buttonReceitas.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        androidx.core.content.ContextCompat.getColor(
+                                this, corReceitas
+                        )
+                )
+        );
+
+        buttonDespesas.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        androidx.core.content.ContextCompat.getColor(
+                                this, corDespesas
+                        )
+                )
+        );
+
+        buttonReceitas.setTextColor(
+                androidx.core.content.ContextCompat.getColor(
+                        this, R.color.text_primary
+                )
+        );
+
+        buttonDespesas.setTextColor(
+                androidx.core.content.ContextCompat.getColor(
+                        this, R.color.text_primary
+                )
+        );
+    }
+
+    private void abrirEdicao(Categoria categoria) {
+        Intent intent = new Intent(this, Category.class);
+
+        intent.putExtra("category_id", categoria.getId());
+        intent.putExtra("category_name", categoria.getNome());
+        intent.putExtra("category_color", categoria.getCor());
+        intent.putExtra(
+                "category_type",
+                categoria.getTipo() == Categoria.TipoCategoria.RECEITA ? 1 : 2
+        );
+
+        startActivity(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdown();
+    }
 }
