@@ -3,23 +3,30 @@ package com.example.cofree.adapter;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Paint;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.cofree.R;
-import com.example.cofree.activities.CreditCardExpense;
+import com.example.cofree.activities.CreditCardExpenseDetails;
 import com.example.cofree.activities.Expense;
 import com.example.cofree.activities.Income;
 import com.example.cofree.activities.Transfer;
+import com.example.cofree.api.ApiResponse;
 import com.example.cofree.model.ItemListaMovimentacao;
 import com.example.cofree.model.Movimentacao;
+import com.example.cofree.repository.CreditCardExpenseRepository;
+
+import org.json.JSONObject;
 
 import java.text.NumberFormat;
 import java.util.List;
@@ -34,12 +41,18 @@ public class MovimentacaoAdapter extends
     private final Context context;
     private final List<ItemListaMovimentacao> itens;
 
+    private final CreditCardExpenseRepository expenseRepository;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     public MovimentacaoAdapter(
             Context context,
             List<ItemListaMovimentacao> itens) {
 
         this.context = context;
         this.itens = itens;
+
+        this.expenseRepository =
+                new CreditCardExpenseRepository(context);
     }
 
     @Override
@@ -219,40 +232,28 @@ public class MovimentacaoAdapter extends
             case RECEITA:
             case DESPESA:
 
-                // Valor à direita e conta logo abaixo.
                 secundarioDireito = movimentacao.getConta();
-
-                // Categoria permanece à esquerda.
                 detalheEsquerdo = movimentacao.getCategoria();
 
                 break;
 
             case RENDIMENTO:
 
-                // Percentual abaixo do valor.
                 secundarioDireito = movimentacao.getValorSecundario();
-
-                // Conta e quantidade de dias na terceira linha.
                 terciarioDireito = movimentacao.getDetalheTerciario();
 
                 break;
 
             case CREDITO:
 
-                // Exemplo: Bar bacon honky tonk (1/1).
                 if (movimentacao.getDetalhe() != null
                         && !movimentacao.getDetalhe().isEmpty()) {
 
                     titulo += " (" + movimentacao.getDetalhe() + ")";
                 }
 
-                // Cartão à esquerda.
                 detalheEsquerdo = movimentacao.getConta();
-
-                // Categoria abaixo do cartão.
                 extraEsquerdo = movimentacao.getCategoria();
-
-                // Fatura à direita.
                 secundarioDireito = movimentacao.getValorSecundario();
 
                 break;
@@ -266,13 +267,8 @@ public class MovimentacaoAdapter extends
 
             case ALTERACAO:
 
-                // Nome da conta como título.
                 titulo = movimentacao.getConta();
-
-                // Identificação da movimentação.
                 detalheEsquerdo = "Alteração de saldo";
-
-                // Saldo anterior à direita, abaixo do novo saldo.
                 secundarioDireito = movimentacao.getValorSecundario();
 
                 break;
@@ -308,7 +304,6 @@ public class MovimentacaoAdapter extends
                 terciarioDireito
         );
 
-        // Aplica tachado somente ao saldo anterior de alterações.
         if (movimentacao.getTipo() == Movimentacao.Tipo.ALTERACAO) {
 
             holder.textValorSecundario.setPaintFlags(
@@ -318,7 +313,6 @@ public class MovimentacaoAdapter extends
 
         } else {
 
-            // Evita que o tachado permaneça em outros itens reciclados.
             holder.textValorSecundario.setPaintFlags(
                     holder.textValorSecundario.getPaintFlags()
                             & ~Paint.STRIKE_THRU_TEXT_FLAG
@@ -347,6 +341,18 @@ public class MovimentacaoAdapter extends
 
         holder.itemView.setOnClickListener(v -> {
 
+            if (movimentacao.getTipo() == Movimentacao.Tipo.CREDITO) {
+
+                Intent intent = new Intent(
+                        context,
+                        CreditCardExpenseDetails.class
+                );
+
+                intent.putExtra("expense_id", movimentacao.getId());
+
+                context.startActivity(intent);
+                return;
+            }
             Class<?> activityClass;
             String extraId;
 
@@ -364,12 +370,6 @@ public class MovimentacaoAdapter extends
                     extraId = "expense_id";
                     break;
 
-                case CREDITO:
-
-                    activityClass = CreditCardExpense.class;
-                    extraId = "credit_card_expense_id";
-                    break;
-
                 case TRANSFERENCIA:
 
                     activityClass = Transfer.class;
@@ -382,7 +382,7 @@ public class MovimentacaoAdapter extends
             }
 
             Intent intent = new Intent(
-                    v.getContext(),
+                    context,
                     activityClass
             );
 
@@ -391,9 +391,10 @@ public class MovimentacaoAdapter extends
                     movimentacao.getId()
             );
 
-            v.getContext().startActivity(intent);
+            context.startActivity(intent);
         });
     }
+
 
     @Override
     public int getItemCount() {

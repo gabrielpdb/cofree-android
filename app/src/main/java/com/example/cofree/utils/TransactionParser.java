@@ -1,5 +1,7 @@
 package com.example.cofree.utils;
 
+import android.util.Log;
+
 import com.example.cofree.model.ItemListaMovimentacao;
 import com.example.cofree.model.Movimentacao;
 import com.example.cofree.model.TransactionReport;
@@ -14,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class TransactionParser {
+
+    private static final String TAG_INSTALLMENT = "INSTALLMENT_DEBUG";
 
     public static Result parse(JSONObject response) throws Exception {
 
@@ -82,6 +86,17 @@ public class TransactionParser {
         int id = json.optInt("id");
 
         String tipoApi = json.optString("type");
+
+        // LOG 1: JSON original recebido da API.
+        // Exibe todos os campos da parcela, inclusive metadata.
+        if ("installment".equalsIgnoreCase(tipoApi)) {
+            Log.d(
+                    TAG_INSTALLMENT,
+                    "\n========== INSTALLMENT RECEBIDO =========="
+                            + "\nJSON COMPLETO:\n" + json.toString()
+                            + "\n=========================================="
+            );
+        }
 
         String titulo = json.optString("title");
 
@@ -153,6 +168,9 @@ public class TransactionParser {
             case "installment": {
 
                 tipo = Movimentacao.Tipo.CREDITO;
+
+                // O ID da despesa original vem dentro de metadata.
+                id = metadata.optInt("expense_id", id);
 
                 JSONObject category =
                         metadata.optJSONObject("category");
@@ -294,6 +312,25 @@ public class TransactionParser {
         movimentacao.setTipoApi(tipoApi);
         movimentacao.setValida(valida);
         movimentacao.setDetalheTerciario(detalheTerciario);
+
+        // LOG 2: dados efetivamente armazenados no objeto.
+        if ("installment".equalsIgnoreCase(tipoApi)) {
+
+            Log.d(
+                    TAG_INSTALLMENT,
+                    "\n========== INSTALLMENT PROCESSADO =========="
+                            + "\nID armazenado: " + movimentacao.getId()
+                            + "\nTipo: " + movimentacao.getTipo()
+                            + "\nTipo API: " + movimentacao.getTipoApi()
+                            + "\nTítulo: " + titulo
+                            + "\nValor: " + valor
+                            + "\nData: " + data
+                            + "\nCategoria: " + categoria
+                            + "\nCartão: " + conta
+                            + "\nDetalhe: " + detalhe
+                            + "\n============================================"
+            );
+        }
 
         return movimentacao;
     }

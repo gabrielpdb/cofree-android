@@ -18,6 +18,15 @@ public class CreditCardExpenseRepository {
         this.apiClient = new ApiClient(context);
     }
 
+
+    public ApiResponse getInstallment(int installmentId) throws IOException {
+        return apiClient.request(
+                "/installments/" + installmentId,
+                "GET",
+                null
+        );
+    }
+
     public ApiResponse getExpensesByCard(int cardId) throws IOException {
         return apiClient.request(
                 "/credit_card_expenses/card/" + cardId,
