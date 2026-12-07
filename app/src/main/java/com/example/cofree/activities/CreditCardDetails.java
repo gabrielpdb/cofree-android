@@ -46,19 +46,28 @@ public class CreditCardDetails extends AppCompatActivity {
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
+
     private final Locale localeBR = new Locale("pt", "BR");
+
     private ImageView buttonBack;
     private ImageView buttonEditCard;
     private ImageView buttonNewCreditExpense;
+
     private TextButton buttonVerFatura;
+    private TextButton buttonPagarFatura;
+
     private TextView txtCardName;
     private TextView txtTotalFatura;
     private TextView txtDisponivelFatura;
     private TextView txtVencimentoFatura;
+
     private RecyclerView recyclerGastos;
+
     private CreditCardExpenseAdapter adapter;
+
     private CreditCardExpenseRepository expenseRepository;
     private CreditCardRepository cardRepository;
+
     private int cardId = -1;
 
     @Override
@@ -71,7 +80,6 @@ public class CreditCardDetails extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
                 (v, insets) -> {
-
                     Insets systemBars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars()
                     );
@@ -90,7 +98,6 @@ public class CreditCardDetails extends AppCompatActivity {
         cardId = getIntent().getIntExtra("card_id", -1);
 
         if (cardId == -1) {
-
             Toast.makeText(
                     this,
                     "Não foi possível identificar o cartão.",
@@ -108,21 +115,23 @@ public class CreditCardDetails extends AppCompatActivity {
                 new CreditCardRepository(this);
 
         inicializarViews();
-
         configurarRecyclerView();
-
         configurarBotoes();
     }
 
     private void inicializarViews() {
-
         buttonBack = findViewById(R.id.button_back);
+
         buttonEditCard = findViewById(R.id.button_edit_card);
+
         buttonNewCreditExpense =
                 findViewById(R.id.button_new_credit_expense);
 
         buttonVerFatura =
                 findViewById(R.id.button_ver_fatura);
+
+        buttonPagarFatura =
+                findViewById(R.id.button_pagar_fatura);
 
         txtCardName =
                 findViewById(R.id.txt_card_name);
@@ -141,25 +150,23 @@ public class CreditCardDetails extends AppCompatActivity {
     }
 
     private void configurarRecyclerView() {
-
         recyclerGastos.setLayoutManager(
                 new LinearLayoutManager(this)
         );
 
         adapter = new CreditCardExpenseAdapter(
                 this,
-                new ArrayList<>()
+                new ArrayList<>(),
+                this::abrirDetalhesDespesa
         );
 
         recyclerGastos.setAdapter(adapter);
     }
 
     private void configurarBotoes() {
-
         buttonBack.setOnClickListener(v -> finish());
 
         buttonEditCard.setOnClickListener(v -> {
-
             Intent intent = new Intent(
                     this,
                     CreditCard.class
@@ -171,7 +178,6 @@ public class CreditCardDetails extends AppCompatActivity {
         });
 
         buttonNewCreditExpense.setOnClickListener(v -> {
-
             Intent intent = new Intent(
                     this,
                     CreditCardExpense.class
@@ -182,17 +188,60 @@ public class CreditCardDetails extends AppCompatActivity {
             startActivity(intent);
         });
 
-        buttonVerFatura.setOnClickListener(v -> {
+        buttonVerFatura.setOnClickListener(v ->
+                abrirFatura(false)
+        );
 
-            Intent intent = new Intent(
+        buttonPagarFatura.setOnClickListener(v ->
+                abrirFatura(true)
+        );
+    }
+
+    /**
+     * Abre a tela de fatura.
+     * <p>
+     * Se solicitarPagamento for true,
+     * o diálogo de pagamento será aberto
+     * depois que a fatura atual for carregada.
+     */
+    private void abrirFatura(boolean solicitarPagamento) {
+        Intent intent = new Intent(
+                this,
+                Invoice.class
+        );
+
+        intent.putExtra("card_id", cardId);
+
+        intent.putExtra(
+                "open_payment_dialog",
+                solicitarPagamento
+        );
+
+        startActivity(intent);
+    }
+
+    private void abrirDetalhesDespesa(Movimentacao movimentacao) {
+        if (movimentacao == null || movimentacao.getId() <= 0) {
+            Toast.makeText(
                     this,
-                    Invoice.class
-            );
+                    "Não foi possível identificar a despesa.",
+                    Toast.LENGTH_SHORT
+            ).show();
 
-            intent.putExtra("card_id", cardId);
+            return;
+        }
 
-            startActivity(intent);
-        });
+        Intent intent = new Intent(
+                this,
+                CreditCardExpenseDetails.class
+        );
+
+        intent.putExtra(
+                "expense_id",
+                movimentacao.getId()
+        );
+
+        startActivity(intent);
     }
 
     @Override
@@ -210,21 +259,19 @@ public class CreditCardDetails extends AppCompatActivity {
      * correspondente ao ID recebido pela Activity.
      */
     private void carregarCartao() {
-
         executor.execute(() -> {
-
             try {
-
                 ApiResponse response =
                         cardRepository.getCards();
 
                 if (response == null) {
-                    mostrarErro("Não foi possível carregar o cartão.");
+                    mostrarErro(
+                            "Não foi possível carregar o cartão."
+                    );
                     return;
                 }
 
                 if (!response.isSuccessful()) {
-
                     Log.e(
                             TAG,
                             "Erro ao carregar cartão. HTTP "
@@ -250,29 +297,24 @@ public class CreditCardDetails extends AppCompatActivity {
                 CartaoCredito cartaoEncontrado = null;
 
                 for (CartaoCredito cartao : cartoes) {
-
                     if (cartao.getId() == cardId) {
-
                         cartaoEncontrado = cartao;
                         break;
                     }
                 }
 
                 if (cartaoEncontrado == null) {
-
-                    mostrarErro(
-                            "Cartão não encontrado."
-                    );
-
+                    mostrarErro("Cartão não encontrado.");
                     return;
                 }
 
                 CartaoCredito cartao = cartaoEncontrado;
 
-                runOnUiThread(() -> atualizarDadosCartao(cartao));
+                runOnUiThread(() ->
+                        atualizarDadosCartao(cartao)
+                );
 
             } catch (Exception e) {
-
                 Log.e(TAG, "Erro ao carregar dados do cartão", e);
 
                 mostrarErro(
@@ -287,7 +329,6 @@ public class CreditCardDetails extends AppCompatActivity {
      * retornados pela API.
      */
     private void atualizarDadosCartao(CartaoCredito cartao) {
-
         if (isFinishing() || isDestroyed()) {
             return;
         }
@@ -303,8 +344,6 @@ public class CreditCardDetails extends AppCompatActivity {
                         + formatarMoeda(cartao.getLimiteDisponivel())
         );
 
-        // O modelo CartaoCredito atual não possui
-        // informação de vencimento.
         txtVencimentoFatura.setText(
                 "Vencimento não informado"
         );
@@ -323,7 +362,6 @@ public class CreditCardDetails extends AppCompatActivity {
     }
 
     private String formatarMoeda(double valor) {
-
         NumberFormat formato =
                 NumberFormat.getCurrencyInstance(localeBR);
 
@@ -334,25 +372,19 @@ public class CreditCardDetails extends AppCompatActivity {
      * Carrega as despesas do cartão.
      */
     private void carregarDespesas() {
-
         executor.execute(() -> {
-
             try {
-
                 ApiResponse response =
                         expenseRepository.getExpensesByCard(cardId);
 
                 if (response == null) {
-
                     mostrarErro(
                             "Não foi possível carregar as despesas."
                     );
-
                     return;
                 }
 
                 if (!response.isSuccessful()) {
-
                     Log.e(
                             TAG,
                             "Erro HTTP " + response.getStatusCode()
@@ -378,20 +410,19 @@ public class CreditCardDetails extends AppCompatActivity {
                         agruparPorData(gastos);
 
                 runOnUiThread(() -> {
-
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
 
                     adapter = new CreditCardExpenseAdapter(
                             this,
-                            itens
+                            itens,
+                            this::abrirDetalhesDespesa
                     );
 
                     recyclerGastos.setAdapter(adapter);
 
                     if (itens.isEmpty()) {
-
                         Toast.makeText(
                                 this,
                                 "Nenhuma despesa encontrada neste cartão.",
@@ -401,7 +432,6 @@ public class CreditCardDetails extends AppCompatActivity {
                 });
 
             } catch (Exception e) {
-
                 Log.e(TAG, "Erro ao carregar despesas", e);
 
                 mostrarErro(
@@ -412,11 +442,8 @@ public class CreditCardDetails extends AppCompatActivity {
     }
 
     private void mostrarErro(String mensagem) {
-
         runOnUiThread(() -> {
-
             if (!isFinishing() && !isDestroyed()) {
-
                 Toast.makeText(
                         this,
                         mensagem,
@@ -427,16 +454,7 @@ public class CreditCardDetails extends AppCompatActivity {
     }
 
     /**
-     * Interpreta a resposta da API de despesas.
-     * <p>
-     * Estrutura:
-     * <p>
-     * [
-     * {
-     * "date": "2026-12-05",
-     * "transactions": [...]
-     * }
-     * ]
+     * Interpreta a resposta agrupada da API de despesas.
      */
     private List<Movimentacao> parseDespesas(String body)
             throws JSONException {
@@ -450,7 +468,6 @@ public class CreditCardDetails extends AppCompatActivity {
         JSONArray grupos = new JSONArray(body);
 
         for (int i = 0; i < grupos.length(); i++) {
-
             JSONObject grupo = grupos.optJSONObject(i);
 
             if (grupo == null) {
@@ -464,7 +481,6 @@ public class CreditCardDetails extends AppCompatActivity {
                     grupo.optJSONArray("transactions");
 
             if (transacoes == null) {
-
                 Log.w(
                         TAG,
                         "Grupo sem propriedade transactions: " + grupo
@@ -474,12 +490,10 @@ public class CreditCardDetails extends AppCompatActivity {
             }
 
             for (int j = 0; j < transacoes.length(); j++) {
-
                 JSONObject despesa =
                         transacoes.optJSONObject(j);
 
                 if (despesa != null) {
-
                     adicionarDespesa(
                             despesa,
                             gastos,
@@ -498,11 +512,23 @@ public class CreditCardDetails extends AppCompatActivity {
         return gastos;
     }
 
+    /**
+     * Converte uma despesa da API em Movimentacao.
+     */
     private void adicionarDespesa(
             JSONObject despesa,
             List<Movimentacao> gastos,
             String dataGrupo
     ) {
+        int id = despesa.optInt("id", -1);
+
+        if (id <= 0) {
+            Log.w(
+                    TAG,
+                    "Despesa sem ID válido: " + despesa
+            );
+            return;
+        }
 
         String titulo = despesa.optString(
                 "title",
@@ -531,14 +557,11 @@ public class CreditCardDetails extends AppCompatActivity {
         }
 
         try {
-
             LocalDate.parse(
                     data,
                     DateTimeFormatter.ISO_LOCAL_DATE
             );
-
         } catch (DateTimeParseException e) {
-
             Log.e(TAG, "Data inválida na despesa: " + data);
             return;
         }
@@ -562,19 +585,12 @@ public class CreditCardDetails extends AppCompatActivity {
                 1
         );
 
-        String descricaoParcelas;
+        String descricaoParcelas =
+                parcelas > 1
+                        ? "Parcelado em " + parcelas + " vezes"
+                        : "À vista";
 
-        if (parcelas > 1) {
-
-            descricaoParcelas =
-                    "Parcelado em " + parcelas + " vezes";
-
-        } else {
-
-            descricaoParcelas = "À vista";
-        }
-
-        gastos.add(new Movimentacao(
+        Movimentacao movimentacao = new Movimentacao(
                 Movimentacao.Tipo.CREDITO,
                 titulo,
                 valor,
@@ -584,17 +600,22 @@ public class CreditCardDetails extends AppCompatActivity {
                 null,
                 descricaoParcelas,
                 null
-        ));
+        );
+
+        movimentacao.setId(id);
+
+        gastos.add(movimentacao);
     }
 
+    /**
+     * Converte valores recebidos como String ou Number.
+     */
     private double parseValor(Object valor) {
-
         if (valor == null) {
             return 0;
         }
 
         try {
-
             if (valor instanceof Number) {
                 return ((Number) valor).doubleValue();
             }
@@ -605,7 +626,6 @@ public class CreditCardDetails extends AppCompatActivity {
                     .trim();
 
             if (texto.contains(",")) {
-
                 texto = texto.replace(".", "")
                         .replace(",", ".");
             }
@@ -613,16 +633,17 @@ public class CreditCardDetails extends AppCompatActivity {
             return Double.parseDouble(texto);
 
         } catch (NumberFormatException e) {
-
             Log.e(TAG, "Valor inválido: " + valor);
             return 0;
         }
     }
 
+    /**
+     * Agrupa as despesas por data para exibição no RecyclerView.
+     */
     private List<ItemListaMovimentacao> agruparPorData(
             List<Movimentacao> gastos
     ) {
-
         List<ItemListaMovimentacao> itens =
                 new ArrayList<>();
 
@@ -638,9 +659,7 @@ public class CreditCardDetails extends AppCompatActivity {
         String ultimaData = null;
 
         for (Movimentacao gasto : gastos) {
-
             if (!gasto.getData().equals(ultimaData)) {
-
                 LocalDate data = LocalDate.parse(
                         gasto.getData(),
                         formatoEntrada
@@ -672,7 +691,6 @@ public class CreditCardDetails extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-
         executor.shutdown();
     }
 }

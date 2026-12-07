@@ -24,15 +24,17 @@ public class CreditCardExpenseAdapter
 
     private static final int TIPO_DATA = 0;
     private static final int TIPO_MOVIMENTACAO = 1;
-
     private final Context context;
     private final List<ItemListaMovimentacao> itens;
-
+    private final OnExpenseClickListener listener;
     public CreditCardExpenseAdapter(
             Context context,
-            List<ItemListaMovimentacao> itens) {
+            List<ItemListaMovimentacao> itens,
+            OnExpenseClickListener listener
+    ) {
         this.context = context;
         this.itens = itens;
+        this.listener = listener;
     }
 
     @Override
@@ -47,7 +49,8 @@ public class CreditCardExpenseAdapter
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(
             @NonNull ViewGroup parent,
-            int viewType) {
+            int viewType
+    ) {
 
         LayoutInflater inflater =
                 LayoutInflater.from(parent.getContext());
@@ -58,6 +61,7 @@ public class CreditCardExpenseAdapter
                     parent,
                     false
             );
+
             return new DataViewHolder(view);
         }
 
@@ -73,7 +77,8 @@ public class CreditCardExpenseAdapter
     @Override
     public void onBindViewHolder(
             @NonNull RecyclerView.ViewHolder holder,
-            int position) {
+            int position
+    ) {
 
         ItemListaMovimentacao item = itens.get(position);
 
@@ -82,21 +87,30 @@ public class CreditCardExpenseAdapter
             return;
         }
 
-        MovimentacaoViewHolder vh = (MovimentacaoViewHolder) holder;
+        MovimentacaoViewHolder vh =
+                (MovimentacaoViewHolder) holder;
+
         Movimentacao movimentacao = item.getMovimentacao();
 
         vh.textTitulo.setText(movimentacao.getTitulo());
-        vh.textDetalhe.setText(movimentacao.getCategoria());
 
         NumberFormat formatoMoeda =
-                NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+                NumberFormat.getCurrencyInstance(
+                        new Locale("pt", "BR")
+                );
 
-        vh.textValor.setText(formatoMoeda.format(movimentacao.getValor()));
+        vh.textValor.setText(
+                formatoMoeda.format(movimentacao.getValor())
+        );
+
         vh.textValor.setTextColor(
                 ContextCompat.getColor(context, R.color.credit)
         );
 
-        vh.imageTipo.setImageResource(R.drawable.ic_credit_card);
+        vh.imageTipo.setImageResource(
+                R.drawable.ic_credit_card
+        );
+
         vh.imageTipo.setColorFilter(
                 ContextCompat.getColor(context, R.color.credit)
         );
@@ -118,6 +132,12 @@ public class CreditCardExpenseAdapter
             vh.textValorSecundario.setVisibility(View.VISIBLE);
             vh.textValorSecundario.setText(secundario);
         }
+
+        vh.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onExpenseClick(movimentacao);
+            }
+        });
     }
 
     @Override
@@ -125,18 +145,26 @@ public class CreditCardExpenseAdapter
         return itens.size();
     }
 
+    public interface OnExpenseClickListener {
+        void onExpenseClick(Movimentacao movimentacao);
+    }
+
     static class DataViewHolder extends RecyclerView.ViewHolder {
+
         TextView textData;
 
         DataViewHolder(@NonNull View itemView) {
             super(itemView);
+
             textData = itemView.findViewById(
                     R.id.text_data_movimentacao
             );
         }
     }
 
-    static class MovimentacaoViewHolder extends RecyclerView.ViewHolder {
+    static class MovimentacaoViewHolder
+            extends RecyclerView.ViewHolder {
+
         ImageView imageTipo;
         TextView textTitulo;
         TextView textDetalhe;
@@ -149,15 +177,19 @@ public class CreditCardExpenseAdapter
             imageTipo = itemView.findViewById(
                     R.id.image_tipo_movimentacao
             );
+
             textTitulo = itemView.findViewById(
                     R.id.text_titulo_movimentacao
             );
+
             textDetalhe = itemView.findViewById(
                     R.id.text_detalhe_movimentacao
             );
+
             textValor = itemView.findViewById(
                     R.id.text_valor_movimentacao
             );
+
             textValorSecundario = itemView.findViewById(
                     R.id.text_valor_secundario
             );

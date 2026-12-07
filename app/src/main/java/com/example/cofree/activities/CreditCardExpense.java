@@ -2,6 +2,7 @@ package com.example.cofree.activities;
 
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.Toast;
@@ -41,25 +42,43 @@ import java.util.concurrent.Executors;
 
 public class CreditCardExpense extends AppCompatActivity {
 
+    private static final String TAG = "CREDIT_CARD_EXPENSE";
+
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
-    private final List<CartaoCredito> cartoes = new ArrayList<>();
-    private final List<SelectOption> categorias = new ArrayList<>();
+
+    private final List<CartaoCredito> cartoes =
+            new ArrayList<>();
+
+    private final List<SelectOption> categorias =
+            new ArrayList<>();
+
     private ImageView buttonBack;
+
     private Input inputValor;
     private Input inputTitulo;
     private Input inputParcelas;
+
     private InputDate inputData;
     private InputTextArea inputObservacao;
+
     private InputSelect inputCategoria;
     private InputSelect inputCartao;
+
     private TextButton buttonExcluir;
     private FloatingActionButton buttonSalvar;
+
     private CreditCardExpenseRepository expenseRepository;
     private CreditCardRepository cardRepository;
+
     private ApiClient apiClient;
+
     private int expenseId = -1;
     private int cardIdInicial = -1;
+
+    private int categoriaOriginalId = -1;
+
+    private String tituloOriginal = "";
 
     private boolean modoEdicao = false;
     private boolean possuiParcelaPaga = false;
@@ -70,11 +89,13 @@ public class CreditCardExpense extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         EdgeToEdge.enable(this);
+
         setContentView(R.layout.activity_credit_card_expense);
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
                 (v, insets) -> {
+
                     Insets systemBars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars()
                     );
@@ -92,8 +113,12 @@ public class CreditCardExpense extends AppCompatActivity {
 
         inicializarComponentes();
 
-        expenseRepository = new CreditCardExpenseRepository(this);
-        cardRepository = new CreditCardRepository(this);
+        expenseRepository =
+                new CreditCardExpenseRepository(this);
+
+        cardRepository =
+                new CreditCardRepository(this);
+
         apiClient = new ApiClient(this);
 
         expenseId = getIntent().getIntExtra(
@@ -106,7 +131,7 @@ public class CreditCardExpense extends AppCompatActivity {
                 -1
         );
 
-        modoEdicao = expenseId != -1;
+        modoEdicao = expenseId > 0;
 
         configurarTela();
 
@@ -134,17 +159,31 @@ public class CreditCardExpense extends AppCompatActivity {
 
         buttonSalvar.setOnClickListener(v -> salvarDespesa());
 
-        buttonExcluir.setOnClickListener(v -> confirmarExclusao());
+        buttonExcluir.setOnClickListener(
+                v -> confirmarExclusao()
+        );
     }
 
     private void configurarTela() {
 
+        buttonExcluir.setVisibility(
+                modoEdicao ? View.VISIBLE : View.GONE
+        );
+
         if (modoEdicao) {
-            buttonExcluir.setVisibility(View.VISIBLE);
-        } else {
-            buttonExcluir.setVisibility(View.GONE);
+
+            android.widget.TextView headerTitle =
+                    findViewById(R.id.header_title);
+
+            if (headerTitle != null) {
+                headerTitle.setText("Editar despesa");
+            }
         }
     }
+
+    // =========================================================
+    // CARREGAMENTO INICIAL
+    // =========================================================
 
     private void carregarDadosIniciais() {
 
@@ -159,12 +198,19 @@ public class CreditCardExpense extends AppCompatActivity {
 
                 runOnUiThread(() -> {
 
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
                     preencherCategorias();
                     preencherCartoes();
 
                     if (modoEdicao) {
+
                         carregarDespesa();
+
                     } else {
+
                         if (cardIdInicial != -1) {
                             inputCartao.setSelectedId(cardIdInicial);
                         }
@@ -175,15 +221,16 @@ public class CreditCardExpense extends AppCompatActivity {
 
             } catch (Exception e) {
 
+                Log.e(TAG, "Erro ao carregar dados iniciais", e);
+
                 runOnUiThread(() -> {
 
                     bloquearFormulario(false);
 
-                    Toast.makeText(
-                            this,
-                            "Erro ao carregar os dados: " + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
+                    mostrarErro(
+                            "Erro ao carregar os dados: "
+                                    + e.getMessage()
+                    );
                 });
             }
         });
@@ -197,13 +244,13 @@ public class CreditCardExpense extends AppCompatActivity {
                 null
         );
 
-        if (!response.isSuccessful()) {
-            throw new Exception("Não foi possível carregar as categorias.");
+        if (response == null || !response.isSuccessful()) {
+            throw new Exception(
+                    "Não foi possível carregar as categorias."
+            );
         }
 
-        String body = response.getBody();
-
-        JSONArray array = new JSONArray(body);
+        JSONArray array = new JSONArray(response.getBody());
 
         categorias.clear();
 
@@ -214,7 +261,9 @@ public class CreditCardExpense extends AppCompatActivity {
             int id = json.getInt("id");
             String nome = json.getString("title");
 
-            categorias.add(new SelectOption(id, nome));
+            categorias.add(
+                    new SelectOption(id, nome)
+            );
         }
     }
 
@@ -222,8 +271,10 @@ public class CreditCardExpense extends AppCompatActivity {
 
         ApiResponse response = cardRepository.getCards();
 
-        if (!response.isSuccessful()) {
-            throw new Exception("Não foi possível carregar os cartões.");
+        if (response == null || !response.isSuccessful()) {
+            throw new Exception(
+                    "Não foi possível carregar os cartões."
+            );
         }
 
         cartoes.clear();
@@ -244,7 +295,8 @@ public class CreditCardExpense extends AppCompatActivity {
 
     private void preencherCartoes() {
 
-        SelectOption[] options = new SelectOption[cartoes.size()];
+        SelectOption[] options =
+                new SelectOption[cartoes.size()];
 
         for (int i = 0; i < cartoes.size(); i++) {
 
@@ -252,7 +304,8 @@ public class CreditCardExpense extends AppCompatActivity {
 
             options[i] = new SelectOption(
                     cartao.getId(),
-                    cartao.getNome() + " (" + cartao.getBandeira() + ")",
+                    cartao.getNome()
+                            + " (" + cartao.getBandeira() + ")",
                     formatarMoeda(cartao.getLimiteDisponivel())
             );
         }
@@ -260,33 +313,49 @@ public class CreditCardExpense extends AppCompatActivity {
         inputCartao.setOptions(options);
     }
 
+    // =========================================================
+    // CARREGAMENTO DA DESPESA PARA EDIÇÃO
+    // =========================================================
+
     private void carregarDespesa() {
 
         executor.execute(() -> {
 
             try {
 
-                ApiResponse response = expenseRepository.getExpense(expenseId);
+                ApiResponse response =
+                        expenseRepository.getExpense(expenseId);
 
-                if (!response.isSuccessful()) {
-                    throw new Exception("Não foi possível carregar a despesa.");
+                if (response == null || !response.isSuccessful()) {
+                    throw new Exception(
+                            "Não foi possível carregar a despesa."
+                    );
                 }
 
-                JSONObject json = new JSONObject(response.getBody());
+                JSONObject json =
+                        new JSONObject(response.getBody());
 
-                runOnUiThread(() -> preencherFormulario(json));
+                runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    preencherFormulario(json);
+                });
 
             } catch (Exception e) {
+
+                Log.e(TAG, "Erro ao carregar despesa", e);
 
                 runOnUiThread(() -> {
 
                     bloquearFormulario(false);
 
-                    Toast.makeText(
-                            this,
-                            "Erro ao carregar despesa: " + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
+                    mostrarErro(
+                            "Erro ao carregar despesa: "
+                                    + e.getMessage()
+                    );
                 });
             }
         });
@@ -296,11 +365,21 @@ public class CreditCardExpense extends AppCompatActivity {
 
         try {
 
-            inputTitulo.setValue(json.optString("title", ""));
+            tituloOriginal = json.optString(
+                    "title",
+                    ""
+            );
+
+            categoriaOriginalId = json.optInt(
+                    "expense_category_id",
+                    -1
+            );
+
+            inputTitulo.setValue(tituloOriginal);
 
             inputValor.setValue(
                     formatarMoeda(
-                            json.optDouble("value", 0)
+                            parseValor(json.opt("value"))
                     )
             );
 
@@ -316,12 +395,18 @@ public class CreditCardExpense extends AppCompatActivity {
                     )
             );
 
-            inputObservacao.setValue(
-                    json.optString("observation", "")
-            );
+            // Trata observation nulo retornado pela API.
+            // Se não existir observação, o campo fica vazio.
+            String observacao = "";
+
+            if (json.has("observation") && !json.isNull("observation")) {
+                observacao = json.optString("observation", "");
+            }
+
+            inputObservacao.setValue(observacao);
 
             inputCategoria.setSelectedId(
-                    json.optInt("expense_category_id", -1)
+                    categoriaOriginalId
             );
 
             inputCartao.setSelectedId(
@@ -339,16 +424,20 @@ public class CreditCardExpense extends AppCompatActivity {
 
         } catch (Exception e) {
 
-            Toast.makeText(
-                    this,
-                    "Erro ao preencher os dados.",
-                    Toast.LENGTH_SHORT
-            ).show();
+            Log.e(TAG, "Erro ao preencher formulário", e);
+
+            mostrarErro(
+                    "Erro ao preencher os dados da despesa."
+            );
 
             bloquearFormulario(false);
         }
     }
 
+    /**
+     * Se houver parcela paga, somente título e categoria
+     * podem ser alterados nesta tela.
+     */
     private void aplicarRegrasDeEdicao() {
 
         if (!possuiParcelaPaga) {
@@ -360,12 +449,18 @@ public class CreditCardExpense extends AppCompatActivity {
         inputData.setEnabled(false);
         inputCartao.setEnabled(false);
 
+        inputObservacao.setEnabled(false);
+
         Toast.makeText(
                 this,
-                "Esta despesa possui parcelas pagas. Valor, data, cartão e parcelas não podem ser alterados.",
+                "Esta despesa possui parcelas pagas. Somente nome e categoria podem ser alterados.",
                 Toast.LENGTH_LONG
         ).show();
     }
+
+    // =========================================================
+    // SALVAR
+    // =========================================================
 
     private void salvarDespesa() {
 
@@ -374,13 +469,45 @@ public class CreditCardExpense extends AppCompatActivity {
         }
 
         String titulo = inputTitulo.getValue().trim();
+
         String valorTexto = inputValor.getValue();
+
         String parcelasTexto = inputParcelas.getValue();
+
         String dataTexto = inputData.getValue();
+
         String observacao = inputObservacao.getValue();
 
         if (titulo.isEmpty()) {
             mostrarErro("Informe o título da despesa.");
+            return;
+        }
+
+        SelectOption categoriaSelecionada =
+                inputCategoria.getSelectedOption();
+
+        if (categoriaSelecionada == null) {
+            mostrarErro("Selecione uma categoria.");
+            return;
+        }
+
+        int categoriaId = categoriaSelecionada.getId();
+
+        /*
+         * Quando existem parcelas pagas, não enviamos
+         * valor, data, cartão, quantidade de parcelas
+         * ou observação.
+         *
+         * São utilizados os endpoints específicos de
+         * alteração de nome e categoria.
+         */
+        if (modoEdicao && possuiParcelaPaga) {
+
+            salvarAlteracaoComParcelasPagas(
+                    titulo,
+                    categoriaId
+            );
+
             return;
         }
 
@@ -394,60 +521,44 @@ public class CreditCardExpense extends AppCompatActivity {
         int parcelas;
 
         try {
-            parcelas = Integer.parseInt(parcelasTexto.trim());
+
+            parcelas = Integer.parseInt(
+                    parcelasTexto.trim()
+            );
+
         } catch (Exception e) {
-            mostrarErro("Informe uma quantidade válida de parcelas.");
+
+            mostrarErro(
+                    "Informe uma quantidade válida de parcelas."
+            );
+
             return;
         }
 
         if (parcelas <= 0) {
-            mostrarErro("A quantidade de parcelas deve ser maior que zero.");
+            mostrarErro(
+                    "A quantidade de parcelas deve ser maior que zero."
+            );
             return;
         }
-
-        SelectOption categoriaSelecionada =
-                inputCategoria.getSelectedOption();
 
         SelectOption cartaoSelecionado =
                 inputCartao.getSelectedOption();
-
-        if (categoriaSelecionada == null) {
-            mostrarErro("Selecione uma categoria.");
-            return;
-        }
 
         if (cartaoSelecionado == null) {
             mostrarErro("Selecione um cartão.");
             return;
         }
 
-        String dataISO = converterDataParaISO(dataTexto);
+        String dataISO =
+                converterDataParaISO(dataTexto);
 
         if (dataISO == null) {
             mostrarErro("Informe uma data válida.");
             return;
         }
 
-        int categoriaId = categoriaSelecionada.getId();
         int cartaoId = cartaoSelecionado.getId();
-
-        if (modoEdicao && possuiParcelaPaga) {
-
-            // A API permite apenas alteração de título e categoria
-            // quando a despesa já possui parcelas pagas.
-
-            salvarAlteracaoComParcelasPagas(
-                    titulo,
-                    valor,
-                    dataISO,
-                    observacao,
-                    categoriaId,
-                    cartaoId,
-                    parcelas
-            );
-
-            return;
-        }
 
         JSONObject body = new JSONObject();
 
@@ -460,13 +571,14 @@ public class CreditCardExpense extends AppCompatActivity {
             body.put("expense_category_id", categoriaId);
             body.put("card_id", cartaoId);
             body.put("installments_count", parcelas);
-
-            // O formulário atual não possui opção de compartilhamento.
             body.put("is_shared", false);
 
         } catch (Exception e) {
 
-            mostrarErro("Não foi possível preparar os dados.");
+            mostrarErro(
+                    "Não foi possível preparar os dados."
+            );
+
             return;
         }
 
@@ -479,11 +591,14 @@ public class CreditCardExpense extends AppCompatActivity {
                 ApiResponse response;
 
                 if (modoEdicao) {
+
                     response = expenseRepository.updateExpense(
                             expenseId,
                             body
                     );
+
                 } else {
+
                     response = expenseRepository.createExpense(body);
                 }
 
@@ -491,7 +606,7 @@ public class CreditCardExpense extends AppCompatActivity {
 
                     bloquearFormulario(false);
 
-                    if (response.isSuccessful()) {
+                    if (response != null && response.isSuccessful()) {
 
                         Toast.makeText(
                                 this,
@@ -506,13 +621,26 @@ public class CreditCardExpense extends AppCompatActivity {
 
                     } else {
 
+                        Log.e(
+                                TAG,
+                                "Erro ao salvar despesa: "
+                                        + (response == null
+                                        ? "Resposta vazia"
+                                        : response.getBody())
+                        );
+
                         mostrarErro(
-                                "Não foi possível salvar a despesa."
+                                mensagemErroApi(
+                                        response,
+                                        "Não foi possível salvar a despesa."
+                                )
                         );
                     }
                 });
 
             } catch (Exception e) {
+
+                Log.e(TAG, "Erro ao salvar despesa", e);
 
                 runOnUiThread(() -> {
 
@@ -526,25 +654,32 @@ public class CreditCardExpense extends AppCompatActivity {
         });
     }
 
+    /**
+     * Edição restrita quando há parcelas pagas.
+     * <p>
+     * PATCH /credit_card_expenses/:id/name
+     * PATCH /credit_card_expenses/:id/category
+     */
     private void salvarAlteracaoComParcelasPagas(
             String titulo,
-            double valor,
-            String data,
-            String observacao,
-            int categoriaId,
-            int cartaoId,
-            int parcelas
+            int categoriaId
     ) {
 
-        JSONObject body = new JSONObject();
+        boolean alterarNome =
+                !titulo.equals(tituloOriginal);
 
-        try {
-            body.put("title", titulo);
-            body.put("expense_category_id", categoriaId);
-            body.put("observation", observacao);
+        boolean alterarCategoria =
+                categoriaId != categoriaOriginalId;
 
-        } catch (Exception e) {
-            mostrarErro("Não foi possível preparar os dados.");
+        if (!alterarNome && !alterarCategoria) {
+
+            Toast.makeText(
+                    this,
+                    "Nenhuma alteração realizada.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            finish();
             return;
         }
 
@@ -554,45 +689,95 @@ public class CreditCardExpense extends AppCompatActivity {
 
             try {
 
-                ApiResponse response =
-                        expenseRepository.updateExpense(expenseId, body);
+                // Primeiro atualiza o nome, se necessário.
+                if (alterarNome) {
+
+                    JSONObject bodyNome = new JSONObject();
+
+                    bodyNome.put("title", titulo);
+
+                    ApiResponse responseNome = apiClient.request(
+                            "/credit_card_expenses/"
+                                    + expenseId
+                                    + "/name",
+                            "PATCH",
+                            bodyNome
+                    );
+
+                    if (responseNome == null
+                            || !responseNome.isSuccessful()) {
+
+                        throw new Exception(
+                                mensagemErroApi(
+                                        responseNome,
+                                        "Não foi possível atualizar o nome."
+                                )
+                        );
+                    }
+                }
+
+                // Depois atualiza a categoria, se necessário.
+                if (alterarCategoria) {
+
+                    JSONObject bodyCategoria = new JSONObject();
+
+                    bodyCategoria.put("category", categoriaId);
+
+                    ApiResponse responseCategoria = apiClient.request(
+                            "/credit_card_expenses/"
+                                    + expenseId
+                                    + "/category",
+                            "PATCH",
+                            bodyCategoria
+                    );
+
+                    if (responseCategoria == null
+                            || !responseCategoria.isSuccessful()) {
+
+                        throw new Exception(
+                                mensagemErroApi(
+                                        responseCategoria,
+                                        "Não foi possível atualizar a categoria."
+                                )
+                        );
+                    }
+                }
 
                 runOnUiThread(() -> {
 
                     bloquearFormulario(false);
 
-                    if (response.isSuccessful()) {
+                    Toast.makeText(
+                            this,
+                            "Despesa atualizada!",
+                            Toast.LENGTH_SHORT
+                    ).show();
 
-                        Toast.makeText(
-                                this,
-                                "Despesa atualizada!",
-                                Toast.LENGTH_SHORT
-                        ).show();
-
-                        setResult(RESULT_OK);
-                        finish();
-
-                    } else {
-
-                        mostrarErro(
-                                "Não foi possível atualizar a despesa."
-                        );
-                    }
+                    setResult(RESULT_OK);
+                    finish();
                 });
 
             } catch (Exception e) {
 
+                Log.e(
+                        TAG,
+                        "Erro ao atualizar despesa com parcelas pagas",
+                        e
+                );
+
                 runOnUiThread(() -> {
 
                     bloquearFormulario(false);
 
-                    mostrarErro(
-                            "Erro ao atualizar: " + e.getMessage()
-                    );
+                    mostrarErro(e.getMessage());
                 });
             }
         });
     }
+
+    // =========================================================
+    // EXCLUSÃO
+    // =========================================================
 
     private void confirmarExclusao() {
 
@@ -602,8 +787,9 @@ public class CreditCardExpense extends AppCompatActivity {
                         "Tem certeza que deseja excluir esta despesa no crédito?"
                 )
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Excluir", (dialog, which) ->
-                        excluirDespesa()
+                .setPositiveButton(
+                        "Excluir",
+                        (dialog, which) -> excluirDespesa()
                 )
                 .show();
     }
@@ -623,7 +809,7 @@ public class CreditCardExpense extends AppCompatActivity {
 
                     bloquearFormulario(false);
 
-                    if (response.isSuccessful()) {
+                    if (response != null && response.isSuccessful()) {
 
                         Toast.makeText(
                                 this,
@@ -636,13 +822,26 @@ public class CreditCardExpense extends AppCompatActivity {
 
                     } else {
 
+                        Log.e(
+                                TAG,
+                                "Erro ao excluir despesa: "
+                                        + (response == null
+                                        ? "Resposta vazia"
+                                        : response.getBody())
+                        );
+
                         mostrarErro(
-                                "Não foi possível excluir a despesa. Verifique se existem parcelas pagas."
+                                mensagemErroApi(
+                                        response,
+                                        "Não foi possível excluir a despesa. Verifique se existem parcelas pagas."
+                                )
                         );
                     }
                 });
 
             } catch (Exception e) {
+
+                Log.e(TAG, "Erro ao excluir despesa", e);
 
                 runOnUiThread(() -> {
 
@@ -656,12 +855,19 @@ public class CreditCardExpense extends AppCompatActivity {
         });
     }
 
+    // =========================================================
+    // DATAS
+    // =========================================================
+
     private String converterDataParaISO(String data) {
 
         try {
 
             SimpleDateFormat formatoBR =
-                    new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+                    new SimpleDateFormat(
+                            "dd/MM/yyyy",
+                            Locale.getDefault()
+                    );
 
             formatoBR.setLenient(false);
 
@@ -672,11 +878,15 @@ public class CreditCardExpense extends AppCompatActivity {
             }
 
             SimpleDateFormat formatoISO =
-                    new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                    new SimpleDateFormat(
+                            "yyyy-MM-dd",
+                            Locale.US
+                    );
 
             return formatoISO.format(date);
 
         } catch (Exception e) {
+
             return null;
         }
     }
@@ -686,7 +896,10 @@ public class CreditCardExpense extends AppCompatActivity {
         try {
 
             SimpleDateFormat formatoISO =
-                    new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                    new SimpleDateFormat(
+                            "yyyy-MM-dd",
+                            Locale.US
+                    );
 
             formatoISO.setLenient(false);
 
@@ -697,37 +910,66 @@ public class CreditCardExpense extends AppCompatActivity {
             }
 
             SimpleDateFormat formatoBR =
-                    new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+                    new SimpleDateFormat(
+                            "dd/MM/yyyy",
+                            Locale.getDefault()
+                    );
 
             return formatoBR.format(date);
 
         } catch (Exception e) {
+
             return "";
         }
     }
 
+    // =========================================================
+    // VALORES
+    // =========================================================
+
     private double converterValor(String valor) {
 
-        if (valor == null || valor.trim().isEmpty()) {
+        return parseValor(valor);
+    }
+
+    private double parseValor(Object valor) {
+
+        if (valor == null) {
             return 0;
         }
 
         try {
 
-            String numeros = valor
+            if (valor instanceof Number) {
+                return ((Number) valor).doubleValue();
+            }
+
+            String texto = valor.toString()
                     .replace("R$", "")
-                    .replace(".", "")
-                    .replace(",", ".")
-                    .replaceAll("[^0-9.]", "")
+                    .replace(" ", "")
                     .trim();
 
-            if (numeros.isEmpty()) {
+            if (texto.contains(",")) {
+
+                texto = texto
+                        .replace(".", "")
+                        .replace(",", ".");
+
+            } else {
+
+                texto = texto.replaceAll("[^0-9.-]", "");
+            }
+
+            if (texto.isEmpty()) {
                 return 0;
             }
 
-            return Double.parseDouble(numeros);
+            return Double.parseDouble(texto);
 
         } catch (Exception e) {
+
+            Log.e(TAG, "Valor inválido: " + valor, e);
+
             return 0;
         }
     }
@@ -735,7 +977,9 @@ public class CreditCardExpense extends AppCompatActivity {
     private String formatarMoeda(double valor) {
 
         DecimalFormatSymbols symbols =
-                new DecimalFormatSymbols(new Locale("pt", "BR"));
+                new DecimalFormatSymbols(
+                        new Locale("pt", "BR")
+                );
 
         DecimalFormat format =
                 new DecimalFormat("#,##0.00", symbols);
@@ -743,20 +987,87 @@ public class CreditCardExpense extends AppCompatActivity {
         return "R$ " + format.format(valor);
     }
 
+    // =========================================================
+    // FORMULÁRIO
+    // =========================================================
+
     private void bloquearFormulario(boolean bloquear) {
 
         carregando = bloquear;
 
-        inputValor.setEnabled(!bloquear && !possuiParcelaPaga);
+        boolean camposFinanceirosHabilitados =
+                !bloquear && !possuiParcelaPaga;
+
+        inputValor.setEnabled(
+                camposFinanceirosHabilitados
+        );
+
         inputTitulo.setEnabled(!bloquear);
-        inputParcelas.setEnabled(!bloquear && !possuiParcelaPaga);
-        inputData.setEnabled(!bloquear && !possuiParcelaPaga);
-        inputObservacao.setEnabled(!bloquear);
+
+        inputParcelas.setEnabled(
+                camposFinanceirosHabilitados
+        );
+
+        inputData.setEnabled(
+                camposFinanceirosHabilitados
+        );
+
+        inputObservacao.setEnabled(
+                !bloquear && !possuiParcelaPaga
+        );
+
         inputCategoria.setEnabled(!bloquear);
-        inputCartao.setEnabled(!bloquear && !possuiParcelaPaga);
+
+        inputCartao.setEnabled(
+                camposFinanceirosHabilitados
+        );
 
         buttonSalvar.setEnabled(!bloquear);
+
         buttonExcluir.setEnabled(!bloquear);
+    }
+
+    // =========================================================
+    // ERROS
+    // =========================================================
+
+    private String mensagemErroApi(
+            ApiResponse response,
+            String mensagemPadrao
+    ) {
+
+        if (response == null) {
+            return mensagemPadrao;
+        }
+
+        String body = response.getBody();
+
+        if (body == null || body.trim().isEmpty()) {
+            return mensagemPadrao
+                    + " Código: "
+                    + response.getStatusCode();
+        }
+
+        try {
+
+            JSONObject json = new JSONObject(body);
+
+            String mensagem = json.optString(
+                    "message",
+                    json.optString("error", "")
+            );
+
+            if (!mensagem.isEmpty()) {
+                return mensagem;
+            }
+
+        } catch (Exception ignored) {
+            // O corpo pode não ser JSON.
+        }
+
+        return mensagemPadrao
+                + " Código: "
+                + response.getStatusCode();
     }
 
     private void mostrarErro(String mensagem) {
@@ -771,6 +1082,7 @@ public class CreditCardExpense extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+
         executor.shutdown();
     }
 }

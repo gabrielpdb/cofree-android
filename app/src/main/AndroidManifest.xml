@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -97,6 +97,14 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".activities.Profile"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".activities.CreditCardExpenseDetails"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".activities.CreditCardInstallments"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>
