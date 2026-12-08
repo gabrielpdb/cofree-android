@@ -8,10 +8,15 @@
     android:background="@color/primary"
     tools:context=".activities.Invoice">
 
+    <!-- Conteúdo superior com rolagem independente -->
     <ScrollView
+        android:id="@+id/scroll_conteudo_fatura"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:layout_height="0dp"
+        android:fillViewport="false"
+        android:overScrollMode="ifContentScrolls"
+        app:layout_constraintBottom_toTopOf="@id/recycler_gastos_fatura"
+        app:layout_constraintTop_toTopOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -19,7 +24,7 @@
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
             android:paddingTop="24dp"
-            android:paddingBottom="24dp">
+            android:paddingBottom="12dp">
 
             <!-- Cabeçalho -->
             <LinearLayout
@@ -220,11 +225,11 @@
 
             </LinearLayout>
 
-            <!-- Lista de gastos -->
+            <!-- Título da lista -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="30dp"
+                android:layout_marginTop="24dp"
                 android:text="Gastos da fatura"
                 android:textColor="@color/text_primary"
                 android:textSize="20sp"
@@ -239,17 +244,24 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recycler_gastos_fatura"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:nestedScrollingEnabled="false"
-                tools:itemCount="4"
-                tools:listitem="@layout/item_movimentacao" />
-
         </LinearLayout>
 
     </ScrollView>
+
+    <!-- Lista com rolagem própria -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_gastos_fatura"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:nestedScrollingEnabled="true"
+        android:overScrollMode="ifContentScrolls"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="16dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/scroll_conteudo_fatura"
+        tools:itemCount="4"
+        tools:listitem="@layout/item_movimentacao" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

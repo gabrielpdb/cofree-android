@@ -188,13 +188,17 @@ public class Invoice extends AppCompatActivity {
                 findViewById(R.id.button_pagar_fatura);
     }
 
+
     private void configurarRecyclerView() {
 
         recyclerGastos.setLayoutManager(
                 new LinearLayoutManager(this)
         );
 
-        recyclerGastos.setNestedScrollingEnabled(false);
+        // Permite que a lista tenha rolagem independente.
+        recyclerGastos.setNestedScrollingEnabled(true);
+
+        recyclerGastos.setHasFixedSize(false);
 
         adapter = new CreditCardExpenseAdapter(
                 this,
@@ -204,6 +208,7 @@ public class Invoice extends AppCompatActivity {
 
         recyclerGastos.setAdapter(adapter);
     }
+
 
     private void configurarBotoes() {
 
