@@ -1,10 +1,14 @@
 package com.example.cofree.activities;
 
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.os.Build;
 import android.os.Bundle;
-import android.view.MenuItem;
+import android.util.Log;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.PopupMenu;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -14,20 +18,41 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.cofree.R;
+import com.example.cofree.api.ApiClient;
+import com.example.cofree.api.ApiResponse;
 import com.example.cofree.model.PatrimonyDataPoint;
 import com.example.cofree.ui.PatrimonyLineChartView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.IOException;
 import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class PatrimonyEvolution extends AppCompatActivity {
 
+    private static final String TAG = "PATRIMONY_API";
+
     private final NumberFormat formatoMoeda =
             NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+
     private final NumberFormat formatoPercentual =
             NumberFormat.getNumberInstance(new Locale("pt", "BR"));
+
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+
+    private final AtomicInteger requisicaoAtual =
+            new AtomicInteger(0);
+
     private TextView textPeriodo;
     private TextView textPatrimonioTotal;
     private TextView textPercentualVariacao;
@@ -37,6 +62,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
     private TextView textVariacaoPercentualCard;
     private TextView textValorFinal;
     private TextView textSetaVariacao;
+
     private PatrimonyLineChartView grafico;
 
     @Override
@@ -64,30 +90,62 @@ public class PatrimonyEvolution extends AppCompatActivity {
                 }
         );
 
-        textPeriodo = findViewById(R.id.text_periodo);
-        textPatrimonioTotal = findViewById(R.id.text_patrimonio_total);
-        textPercentualVariacao =
-                findViewById(R.id.text_percentual_variacao);
-        textPeriodoVariacao = findViewById(R.id.text_periodo_variacao);
-        textValorInicial = findViewById(R.id.text_valor_inicial);
-        textVariacaoValor = findViewById(R.id.text_variacao_valor);
-        textVariacaoPercentualCard =
-                findViewById(R.id.text_variacao_percentual_card);
-        textValorFinal = findViewById(R.id.text_valor_final);
-        textSetaVariacao = findViewById(R.id.text_seta_variacao);
-
-        grafico = findViewById(R.id.grafico_evolucao_patrimonio);
+        inicializarComponentes();
 
         formatoPercentual.setMinimumFractionDigits(1);
         formatoPercentual.setMaximumFractionDigits(1);
 
+        limparDadosIniciais();
+
         LinearLayout seletorPeriodo =
                 findViewById(R.id.seletor_periodo);
 
-        seletorPeriodo.setOnClickListener(v -> abrirSeletorPeriodo());
+        seletorPeriodo.setOnClickListener(
+                v -> abrirSeletorPeriodo()
+        );
 
-        // Período inicial.
         atualizarPeriodo("6 meses");
+    }
+
+    private void inicializarComponentes() {
+        textPeriodo = findViewById(R.id.text_periodo);
+        textPatrimonioTotal = findViewById(R.id.text_patrimonio_total);
+
+        textPercentualVariacao =
+                findViewById(R.id.text_percentual_variacao);
+
+        textPeriodoVariacao =
+                findViewById(R.id.text_periodo_variacao);
+
+        textValorInicial =
+                findViewById(R.id.text_valor_inicial);
+
+        textVariacaoValor =
+                findViewById(R.id.text_variacao_valor);
+
+        textVariacaoPercentualCard =
+                findViewById(R.id.text_variacao_percentual_card);
+
+        textValorFinal =
+                findViewById(R.id.text_valor_final);
+
+        textSetaVariacao =
+                findViewById(R.id.text_seta_variacao);
+
+        grafico =
+                findViewById(R.id.grafico_evolucao_patrimonio);
+    }
+
+    private void limparDadosIniciais() {
+        textPatrimonioTotal.setText("—");
+        textPercentualVariacao.setText("—");
+        textValorInicial.setText("—");
+        textVariacaoValor.setText("—");
+        textVariacaoPercentualCard.setText("—");
+        textValorFinal.setText("—");
+        textSetaVariacao.setText("");
+
+        grafico.atualizarDados(new ArrayList<>());
     }
 
     private void abrirSeletorPeriodo() {
@@ -107,23 +165,238 @@ public class PatrimonyEvolution extends AppCompatActivity {
     }
 
     private void atualizarPeriodo(String periodo) {
-        List<PatrimonyDataPoint> dados = gerarDados(periodo);
 
-        grafico.atualizarDados(dados);
         textPeriodo.setText(periodo);
+
+        int idRequisicao = requisicaoAtual.incrementAndGet();
+
+        setLoading(true);
+
+        LocalDate hoje = LocalDate.now();
+        LocalDate inicio;
+
+        String groupBy;
+
+        switch (periodo) {
+            case "1 mês":
+                inicio = hoje.minusMonths(1);
+                groupBy = "day";
+                break;
+
+            case "1 ano":
+                inicio = hoje.minusYears(1);
+                groupBy = "month";
+                break;
+
+            case "5 anos":
+                inicio = hoje.minusYears(5);
+                groupBy = "year";
+                break;
+
+            default:
+                inicio = hoje.minusMonths(6);
+                groupBy = "month";
+                break;
+        }
+
+        String startDate = inicio.toString();
+        String endDate = hoje.toString();
+
+        executor.execute(() -> {
+            try {
+                ApiClient apiClient = new ApiClient(this);
+
+                // BASE_URL não possui barra no final.
+                // Portanto, o endpoint deve começar com "/".
+                String endpoint =
+                        "/reports/patrimony_evolution"
+                                + "?start=" + startDate
+                                + "&end=" + endDate
+                                + "&group_by=" + groupBy;
+
+                String urlCompleta =
+                        "https://api.cofree.app" + endpoint;
+
+                Log.d(TAG, "URL: " + urlCompleta);
+
+                ApiResponse response = apiClient.request(
+                        endpoint,
+                        "GET",
+                        null
+                );
+
+                Log.d(TAG, "Status HTTP: " + response.getStatusCode());
+                Log.d(TAG, "Resposta: " + response.getBody());
+
+                if (!response.isSuccessful()) {
+                    throw new IOException(
+                            "HTTP " + response.getStatusCode()
+                                    + ": " + response.getBody()
+                    );
+                }
+
+                List<PatrimonyDataPoint> dados =
+                        interpretarResposta(
+                                response.getBody(),
+                                groupBy
+                        );
+
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    if (idRequisicao != requisicaoAtual.get()) {
+                        return;
+                    }
+
+                    if (dados.isEmpty()) {
+                        limparDadosIniciais();
+                        setLoading(false);
+
+                        Toast.makeText(
+                                this,
+                                "Não existem dados para o período selecionado.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        return;
+                    }
+
+                    atualizarTela(dados, periodo);
+                    setLoading(false);
+                });
+
+            } catch (Exception error) {
+                Log.e(
+                        TAG,
+                        "Erro ao carregar evolução do patrimônio",
+                        error
+                );
+
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    if (idRequisicao != requisicaoAtual.get()) {
+                        return;
+                    }
+
+                    setLoading(false);
+
+                    Toast.makeText(
+                            this,
+                            "Erro: " + error.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        });
+    }
+
+    private List<PatrimonyDataPoint> interpretarResposta(
+            String resposta,
+            String groupBy
+    ) throws Exception {
+
+        List<PatrimonyDataPoint> dados = new ArrayList<>();
+
+        JSONArray jsonArray = new JSONArray(resposta);
+
+        for (int i = 0; i < jsonArray.length(); i++) {
+            JSONObject item = jsonArray.getJSONObject(i);
+
+            String periodo = item.getString("period");
+            double patrimonio = item.getDouble("patrimony");
+
+            LocalDate data = LocalDate.parse(periodo);
+
+            String legenda;
+
+            switch (groupBy) {
+                case "day":
+                    legenda = data.format(
+                            DateTimeFormatter.ofPattern(
+                                    "dd/MM",
+                                    new Locale("pt", "BR")
+                            )
+                    );
+                    break;
+
+                case "year":
+                    legenda = data.format(
+                            DateTimeFormatter.ofPattern("yyyy")
+                    );
+                    break;
+
+                default:
+                    legenda = data.format(
+                            DateTimeFormatter.ofPattern(
+                                    "MMM",
+                                    new Locale("pt", "BR")
+                            )
+                    );
+
+                    legenda = legenda.substring(0, 1).toUpperCase()
+                            + legenda.substring(1);
+                    break;
+            }
+
+            dados.add(
+                    new PatrimonyDataPoint(
+                            legenda,
+                            patrimonio
+                    )
+            );
+        }
+
+        return dados;
+    }
+
+    private void atualizarTela(
+            List<PatrimonyDataPoint> dados,
+            String periodo
+    ) {
+        grafico.atualizarDados(dados);
 
         double valorInicial = dados.get(0).getValor();
         double valorFinal = dados.get(dados.size() - 1).getValor();
 
         double variacao = valorFinal - valorInicial;
 
-        double percentual = valorInicial != 0
-                ? (variacao / valorInicial) * 100
-                : 0;
+        /*
+         * Quando o patrimônio inicial é zero e o final é diferente
+         * de zero, o percentual de evolução é matematicamente
+         * indefinido.
+         *
+         * Exemplo:
+         * R$ 0,00 -> R$ 50.000,00
+         *
+         * A variação em reais é R$ 50.000,00, mas não existe uma
+         * taxa percentual convencional com base inicial igual a zero.
+         */
+        boolean percentualIndefinido =
+                valorInicial == 0.0 && valorFinal != 0.0;
 
-        textPatrimonioTotal.setText(formatarMoeda(valorFinal));
-        textValorInicial.setText(formatarMoeda(valorInicial));
-        textValorFinal.setText(formatarMoeda(valorFinal));
+        double percentual = 0;
+
+        if (!percentualIndefinido && valorInicial != 0.0) {
+            percentual =
+                    (variacao / Math.abs(valorInicial)) * 100.0;
+        }
+
+        textPatrimonioTotal.setText(
+                formatarMoeda(valorFinal)
+        );
+
+        textValorInicial.setText(
+                formatarMoeda(valorInicial)
+        );
+
+        textValorFinal.setText(
+                formatarMoeda(valorFinal)
+        );
 
         String sinal = variacao > 0 ? "+" : "";
 
@@ -131,14 +404,20 @@ public class PatrimonyEvolution extends AppCompatActivity {
                 sinal + formatarMoeda(variacao)
         );
 
-        String percentualFormatado =
-                formatoPercentual.format(percentual) + "%";
+        if (percentualIndefinido) {
+            // Não exibe 0,0% quando a base inicial é zero.
+            textPercentualVariacao.setText("—");
+            textVariacaoPercentualCard.setText("(—)");
+        } else {
+            String percentualFormatado =
+                    formatoPercentual.format(percentual) + "%";
 
-        textPercentualVariacao.setText(percentualFormatado);
+            textPercentualVariacao.setText(percentualFormatado);
 
-        textVariacaoPercentualCard.setText(
-                "(" + sinal + percentualFormatado + ")"
-        );
+            textVariacaoPercentualCard.setText(
+                    "(" + sinal + percentualFormatado + ")"
+            );
+        }
 
         String descricaoPeriodo;
 
@@ -176,50 +455,45 @@ public class PatrimonyEvolution extends AppCompatActivity {
         textSetaVariacao.setText(positivo ? "↑" : "↓");
     }
 
-    private List<PatrimonyDataPoint> gerarDados(String periodo) {
-        List<PatrimonyDataPoint> dados = new ArrayList<>();
+    private void setLoading(boolean loading) {
+        TextView[] valores = {
+                textPatrimonioTotal,
+                textPercentualVariacao,
+                textValorInicial,
+                textVariacaoValor,
+                textVariacaoPercentualCard,
+                textValorFinal,
+                textSetaVariacao
+        };
 
-        switch (periodo) {
-            case "1 mês":
-                dados.add(new PatrimonyDataPoint("13/09", 11000));
-                dados.add(new PatrimonyDataPoint("19/09", 11500));
-                dados.add(new PatrimonyDataPoint("25/09", 11200));
-                dados.add(new PatrimonyDataPoint("01/10", 12100));
-                dados.add(new PatrimonyDataPoint("07/10", 11900));
-                dados.add(new PatrimonyDataPoint("13/10", 12345.67));
-                break;
-
-            case "1 ano":
-                dados.add(new PatrimonyDataPoint("Nov", 8000));
-                dados.add(new PatrimonyDataPoint("Jan", 9200));
-                dados.add(new PatrimonyDataPoint("Mar", 10000));
-                dados.add(new PatrimonyDataPoint("Mai", 11000));
-                dados.add(new PatrimonyDataPoint("Jul", 11800));
-                dados.add(new PatrimonyDataPoint("Out", 12345.67));
-                break;
-
-            case "5 anos":
-                dados.add(new PatrimonyDataPoint("2022", 4000));
-                dados.add(new PatrimonyDataPoint("2023", 6000));
-                dados.add(new PatrimonyDataPoint("2024", 7500));
-                dados.add(new PatrimonyDataPoint("2025", 10000));
-                dados.add(new PatrimonyDataPoint("2026", 12345.67));
-                break;
-
-            default: // 6 meses
-                dados.add(new PatrimonyDataPoint("Mai", 10000));
-                dados.add(new PatrimonyDataPoint("Jun", 15000));
-                dados.add(new PatrimonyDataPoint("Jul", 21000));
-                dados.add(new PatrimonyDataPoint("Ago", 18000));
-                dados.add(new PatrimonyDataPoint("Set", 28000));
-                dados.add(new PatrimonyDataPoint("Out", 33000));
-                break;
+        for (TextView view : valores) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (loading) {
+                    view.setRenderEffect(
+                            RenderEffect.createBlurEffect(
+                                    8f,
+                                    8f,
+                                    Shader.TileMode.CLAMP
+                            )
+                    );
+                } else {
+                    view.setRenderEffect(null);
+                }
+            } else {
+                view.setAlpha(loading ? 0.35f : 1f);
+            }
         }
-
-        return dados;
     }
 
     private String formatarMoeda(double valor) {
         return formatoMoeda.format(valor);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+
+        requisicaoAtual.incrementAndGet();
+        executor.shutdownNow();
     }
 }
