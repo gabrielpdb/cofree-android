@@ -75,6 +75,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
                 (v, insets) -> {
+
                     Insets systemBars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars()
                     );
@@ -104,12 +105,20 @@ public class PatrimonyEvolution extends AppCompatActivity {
                 v -> abrirSeletorPeriodo()
         );
 
-        atualizarPeriodo("6 meses");
+        // Padrão: mês atual.
+        atualizarPeriodo("1 mês");
     }
 
+    // ---------------------------------------------------------
+    // INICIALIZAÇÃO
+    // ---------------------------------------------------------
+
     private void inicializarComponentes() {
+
         textPeriodo = findViewById(R.id.text_periodo);
-        textPatrimonioTotal = findViewById(R.id.text_patrimonio_total);
+
+        textPatrimonioTotal =
+                findViewById(R.id.text_patrimonio_total);
 
         textPercentualVariacao =
                 findViewById(R.id.text_percentual_variacao);
@@ -136,7 +145,12 @@ public class PatrimonyEvolution extends AppCompatActivity {
                 findViewById(R.id.grafico_evolucao_patrimonio);
     }
 
+    // ---------------------------------------------------------
+    // LIMPAR DADOS
+    // ---------------------------------------------------------
+
     private void limparDadosIniciais() {
+
         textPatrimonioTotal.setText("—");
         textPercentualVariacao.setText("—");
         textValorInicial.setText("—");
@@ -148,7 +162,12 @@ public class PatrimonyEvolution extends AppCompatActivity {
         grafico.atualizarDados(new ArrayList<>());
     }
 
+    // ---------------------------------------------------------
+    // SELETOR DE PERÍODO
+    // ---------------------------------------------------------
+
     private void abrirSeletorPeriodo() {
+
         PopupMenu menu = new PopupMenu(this, textPeriodo);
 
         menu.getMenu().add("1 mês");
@@ -157,12 +176,18 @@ public class PatrimonyEvolution extends AppCompatActivity {
         menu.getMenu().add("5 anos");
 
         menu.setOnMenuItemClickListener(item -> {
+
             atualizarPeriodo(item.getTitle().toString());
+
             return true;
         });
 
         menu.show();
     }
+
+    // ---------------------------------------------------------
+    // CONSULTAR EVOLUÇÃO
+    // ---------------------------------------------------------
 
     private void atualizarPeriodo(String periodo) {
 
@@ -173,29 +198,52 @@ public class PatrimonyEvolution extends AppCompatActivity {
         setLoading(true);
 
         LocalDate hoje = LocalDate.now();
+
         LocalDate inicio;
 
         String groupBy;
 
         switch (periodo) {
+
             case "1 mês":
-                inicio = hoje.minusMonths(1);
+
+                // Primeiro dia do mês atual até hoje.
+                inicio = hoje.withDayOfMonth(1);
+
                 groupBy = "day";
+
+                break;
+
+            case "6 meses":
+
+                inicio = hoje.minusMonths(6);
+
+                groupBy = "month";
+
                 break;
 
             case "1 ano":
+
                 inicio = hoje.minusYears(1);
+
                 groupBy = "month";
+
                 break;
 
             case "5 anos":
+
                 inicio = hoje.minusYears(5);
+
                 groupBy = "year";
+
                 break;
 
             default:
-                inicio = hoje.minusMonths(6);
-                groupBy = "month";
+
+                inicio = hoje.withDayOfMonth(1);
+
+                groupBy = "day";
+
                 break;
         }
 
@@ -203,11 +251,11 @@ public class PatrimonyEvolution extends AppCompatActivity {
         String endDate = hoje.toString();
 
         executor.execute(() -> {
+
             try {
+
                 ApiClient apiClient = new ApiClient(this);
 
-                // BASE_URL não possui barra no final.
-                // Portanto, o endpoint deve começar com "/".
                 String endpoint =
                         "/reports/patrimony_evolution"
                                 + "?start=" + startDate
@@ -225,10 +273,18 @@ public class PatrimonyEvolution extends AppCompatActivity {
                         null
                 );
 
-                Log.d(TAG, "Status HTTP: " + response.getStatusCode());
-                Log.d(TAG, "Resposta: " + response.getBody());
+                Log.d(
+                        TAG,
+                        "Status HTTP: " + response.getStatusCode()
+                );
+
+                Log.d(
+                        TAG,
+                        "Resposta: " + response.getBody()
+                );
 
                 if (!response.isSuccessful()) {
+
                     throw new IOException(
                             "HTTP " + response.getStatusCode()
                                     + ": " + response.getBody()
@@ -242,6 +298,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
                         );
 
                 runOnUiThread(() -> {
+
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
@@ -251,7 +308,9 @@ public class PatrimonyEvolution extends AppCompatActivity {
                     }
 
                     if (dados.isEmpty()) {
+
                         limparDadosIniciais();
+
                         setLoading(false);
 
                         Toast.makeText(
@@ -264,10 +323,12 @@ public class PatrimonyEvolution extends AppCompatActivity {
                     }
 
                     atualizarTela(dados, periodo);
+
                     setLoading(false);
                 });
 
             } catch (Exception error) {
+
                 Log.e(
                         TAG,
                         "Erro ao carregar evolução do patrimônio",
@@ -275,6 +336,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
                 );
 
                 runOnUiThread(() -> {
+
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
@@ -295,6 +357,10 @@ public class PatrimonyEvolution extends AppCompatActivity {
         });
     }
 
+    // ---------------------------------------------------------
+    // INTERPRETAR RESPOSTA DA API
+    // ---------------------------------------------------------
+
     private List<PatrimonyDataPoint> interpretarResposta(
             String resposta,
             String groupBy
@@ -305,9 +371,11 @@ public class PatrimonyEvolution extends AppCompatActivity {
         JSONArray jsonArray = new JSONArray(resposta);
 
         for (int i = 0; i < jsonArray.length(); i++) {
+
             JSONObject item = jsonArray.getJSONObject(i);
 
             String periodo = item.getString("period");
+
             double patrimonio = item.getDouble("patrimony");
 
             LocalDate data = LocalDate.parse(periodo);
@@ -315,22 +383,28 @@ public class PatrimonyEvolution extends AppCompatActivity {
             String legenda;
 
             switch (groupBy) {
+
                 case "day":
+
                     legenda = data.format(
                             DateTimeFormatter.ofPattern(
                                     "dd/MM",
                                     new Locale("pt", "BR")
                             )
                     );
+
                     break;
 
                 case "year":
+
                     legenda = data.format(
                             DateTimeFormatter.ofPattern("yyyy")
                     );
+
                     break;
 
                 default:
+
                     legenda = data.format(
                             DateTimeFormatter.ofPattern(
                                     "MMM",
@@ -340,6 +414,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
 
                     legenda = legenda.substring(0, 1).toUpperCase()
                             + legenda.substring(1);
+
                     break;
             }
 
@@ -354,14 +429,21 @@ public class PatrimonyEvolution extends AppCompatActivity {
         return dados;
     }
 
+    // ---------------------------------------------------------
+    // ATUALIZAR TELA
+    // ---------------------------------------------------------
+
     private void atualizarTela(
             List<PatrimonyDataPoint> dados,
             String periodo
     ) {
+
         grafico.atualizarDados(dados);
 
         double valorInicial = dados.get(0).getValor();
-        double valorFinal = dados.get(dados.size() - 1).getValor();
+
+        double valorFinal =
+                dados.get(dados.size() - 1).getValor();
 
         double variacao = valorFinal - valorInicial;
 
@@ -369,12 +451,6 @@ public class PatrimonyEvolution extends AppCompatActivity {
          * Quando o patrimônio inicial é zero e o final é diferente
          * de zero, o percentual de evolução é matematicamente
          * indefinido.
-         *
-         * Exemplo:
-         * R$ 0,00 -> R$ 50.000,00
-         *
-         * A variação em reais é R$ 50.000,00, mas não existe uma
-         * taxa percentual convencional com base inicial igual a zero.
          */
         boolean percentualIndefinido =
                 valorInicial == 0.0 && valorFinal != 0.0;
@@ -382,6 +458,7 @@ public class PatrimonyEvolution extends AppCompatActivity {
         double percentual = 0;
 
         if (!percentualIndefinido && valorInicial != 0.0) {
+
             percentual =
                     (variacao / Math.abs(valorInicial)) * 100.0;
         }
@@ -405,14 +482,19 @@ public class PatrimonyEvolution extends AppCompatActivity {
         );
 
         if (percentualIndefinido) {
-            // Não exibe 0,0% quando a base inicial é zero.
+
             textPercentualVariacao.setText("—");
+
             textVariacaoPercentualCard.setText("(—)");
+
         } else {
+
             String percentualFormatado =
                     formatoPercentual.format(percentual) + "%";
 
-            textPercentualVariacao.setText(percentualFormatado);
+            textPercentualVariacao.setText(
+                    percentualFormatado
+            );
 
             textVariacaoPercentualCard.setText(
                     "(" + sinal + percentualFormatado + ")"
@@ -422,20 +504,35 @@ public class PatrimonyEvolution extends AppCompatActivity {
         String descricaoPeriodo;
 
         switch (periodo) {
+
             case "1 mês":
-                descricaoPeriodo = "no último mês";
+
+                descricaoPeriodo = "no mês atual";
+
+                break;
+
+            case "6 meses":
+
+                descricaoPeriodo = "nos últimos 6 meses";
+
                 break;
 
             case "1 ano":
+
                 descricaoPeriodo = "no último ano";
+
                 break;
 
             case "5 anos":
+
                 descricaoPeriodo = "nos últimos 5 anos";
+
                 break;
 
             default:
-                descricaoPeriodo = "nos últimos 6 meses";
+
+                descricaoPeriodo = "no mês atual";
+
                 break;
         }
 
@@ -449,13 +546,22 @@ public class PatrimonyEvolution extends AppCompatActivity {
         );
 
         textPercentualVariacao.setTextColor(cor);
+
         textVariacaoValor.setTextColor(cor);
+
         textSetaVariacao.setTextColor(cor);
 
-        textSetaVariacao.setText(positivo ? "↑" : "↓");
+        textSetaVariacao.setText(
+                positivo ? "↑" : "↓"
+        );
     }
 
+    // ---------------------------------------------------------
+    // LOADING
+    // ---------------------------------------------------------
+
     private void setLoading(boolean loading) {
+
         TextView[] valores = {
                 textPatrimonioTotal,
                 textPercentualVariacao,
@@ -467,8 +573,11 @@ public class PatrimonyEvolution extends AppCompatActivity {
         };
 
         for (TextView view : valores) {
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
                 if (loading) {
+
                     view.setRenderEffect(
                             RenderEffect.createBlurEffect(
                                     8f,
@@ -476,24 +585,39 @@ public class PatrimonyEvolution extends AppCompatActivity {
                                     Shader.TileMode.CLAMP
                             )
                     );
+
                 } else {
+
                     view.setRenderEffect(null);
                 }
+
             } else {
+
                 view.setAlpha(loading ? 0.35f : 1f);
             }
         }
     }
 
+    // ---------------------------------------------------------
+    // FORMATAÇÃO
+    // ---------------------------------------------------------
+
     private String formatarMoeda(double valor) {
+
         return formatoMoeda.format(valor);
     }
 
+    // ---------------------------------------------------------
+    // CICLO DE VIDA
+    // ---------------------------------------------------------
+
     @Override
     protected void onDestroy() {
+
         super.onDestroy();
 
         requisicaoAtual.incrementAndGet();
+
         executor.shutdownNow();
     }
 }

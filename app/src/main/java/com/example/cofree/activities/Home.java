@@ -9,7 +9,6 @@ import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -47,7 +46,7 @@ public class Home extends AppCompatActivity {
     private static final String TAG = "HOME";
 
     private final ExecutorService executor =
-            Executors.newFixedThreadPool(3);
+            Executors.newFixedThreadPool(4);
 
     private final List<ItemListaMovimentacao> itensUltimosLancamentos =
             new ArrayList<>();
@@ -67,6 +66,8 @@ public class Home extends AppCompatActivity {
     private RecyclerView recyclerUltimosLancamentos;
 
     private MovimentacaoAdapter movimentacaoAdapter;
+
+    private PatrimonyLineChartView graficoEvolucaoPatrimonio;
 
     private boolean saldoOculto = false;
     private double patrimonioAtual = 0;
@@ -128,6 +129,9 @@ public class Home extends AppCompatActivity {
 
         recyclerUltimosLancamentos =
                 findViewById(R.id.recycler_ultimos_lancamentos);
+
+        graficoEvolucaoPatrimonio =
+                findViewById(R.id.grafico_evolucao_patrimonio);
     }
 
     // ---------------------------------------------------------
@@ -136,13 +140,11 @@ public class Home extends AppCompatActivity {
 
     private void configurarLoading() {
 
-        // Substitui os valores fictícios por placeholders.
         txtNomeUsuario.setText("...");
         txtSaldo.setText("R$ •••••••");
         txtTotalReceitas.setText("R$ •••••");
         txtTotalDespesas.setText("R$ •••••");
 
-        // Aplica o efeito de carregamento.
         aplicarLoading(txtNomeUsuario, true);
         aplicarLoading(txtSaldo, true);
         aplicarLoading(txtTotalReceitas, true);
@@ -171,7 +173,6 @@ public class Home extends AppCompatActivity {
 
         } else {
 
-            // Alternativa para Android 9, 10 e 11.
             view.setAlpha(carregando ? 0.35f : 1f);
         }
     }
@@ -245,6 +246,10 @@ public class Home extends AppCompatActivity {
 
         runOnUiThread(() -> {
 
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
             patrimonioAtual = patrimonio;
 
             atualizarExibicaoPatrimonio();
@@ -281,6 +286,10 @@ public class Home extends AppCompatActivity {
 
         runOnUiThread(() -> {
 
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
             if (!nome.isEmpty()) {
                 txtNomeUsuario.setText(nome + "!");
             } else {
@@ -297,19 +306,144 @@ public class Home extends AppCompatActivity {
 
     private void configurarGrafico() {
 
-        PatrimonyLineChartView grafico =
-                findViewById(R.id.grafico_evolucao_patrimonio);
+        graficoEvolucaoPatrimonio.atualizarDados(
+                new ArrayList<>()
+        );
+    }
 
-        List<PatrimonyDataPoint> dados = new ArrayList<>();
+    /**
+     * Consulta a evolução patrimonial do mês atual.
+     * <p>
+     * Período:
+     * Primeiro dia do mês até a data atual.
+     * <p>
+     * Agrupamento:
+     * Diário.
+     */
+    private void carregarEvolucaoPatrimonio() throws Exception {
 
-        dados.add(new PatrimonyDataPoint("Mar", 10000));
-        dados.add(new PatrimonyDataPoint("Abr", 15000));
-        dados.add(new PatrimonyDataPoint("Mai", 21000));
-        dados.add(new PatrimonyDataPoint("Jun", 18000));
-        dados.add(new PatrimonyDataPoint("Jul", 28000));
-        dados.add(new PatrimonyDataPoint("Ago", 33000));
+        Calendar hoje = Calendar.getInstance();
 
-        grafico.atualizarDados(dados);
+        Calendar inicio = (Calendar) hoje.clone();
+
+        inicio.set(Calendar.DAY_OF_MONTH, 1);
+
+        SimpleDateFormat formatoData =
+                new SimpleDateFormat(
+                        "yyyy-MM-dd",
+                        Locale.US
+                );
+
+        String startDate = formatoData.format(
+                inicio.getTime()
+        );
+
+        String endDate = formatoData.format(
+                hoje.getTime()
+        );
+
+        String endpoint =
+                "/reports/patrimony_evolution"
+                        + "?start=" + startDate
+                        + "&end=" + endDate
+                        + "&group_by=day";
+
+        Log.d(TAG, "Consulta evolução patrimonial: " + endpoint);
+
+        ApiClient apiClient = new ApiClient(Home.this);
+
+        ApiResponse response = apiClient.request(
+                endpoint,
+                "GET",
+                null
+        );
+
+        Log.d(TAG, "Status evolução: " + response.getStatusCode());
+        Log.d(TAG, "Resposta evolução: " + response.getBody());
+
+        if (!response.isSuccessful()) {
+            throw new Exception(
+                    "Erro ao consultar evolução patrimonial: "
+                            + response.getBody()
+            );
+        }
+
+        List<PatrimonyDataPoint> dados =
+                interpretarEvolucaoPatrimonio(response.getBody());
+
+        runOnUiThread(() -> {
+
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            graficoEvolucaoPatrimonio.atualizarDados(dados);
+
+            Log.d(
+                    TAG,
+                    "Pontos carregados no gráfico: " + dados.size()
+            );
+        });
+    }
+
+    /**
+     * Converte a resposta do endpoint em pontos do gráfico.
+     * <p>
+     * Formato esperado:
+     * <p>
+     * [
+     * {
+     * "period": "2026-12-01",
+     * "patrimony": 25000.00
+     * }
+     * ]
+     */
+    private List<PatrimonyDataPoint> interpretarEvolucaoPatrimonio(
+            String resposta
+    ) throws Exception {
+
+        List<PatrimonyDataPoint> dados =
+                new ArrayList<>();
+
+        JSONArray jsonArray = new JSONArray(resposta);
+
+        SimpleDateFormat formatoEntrada =
+                new SimpleDateFormat(
+                        "yyyy-MM-dd",
+                        Locale.US
+                );
+
+        SimpleDateFormat formatoSaida =
+                new SimpleDateFormat(
+                        "dd/MM",
+                        localeBR
+                );
+
+        for (int i = 0; i < jsonArray.length(); i++) {
+
+            JSONObject item = jsonArray.getJSONObject(i);
+
+            String periodo = item.getString("period");
+
+            double patrimonio = item.getDouble("patrimony");
+
+            Date data = formatoEntrada.parse(periodo);
+
+            if (data == null) {
+                continue;
+            }
+
+            String legenda = formatoSaida.format(data);
+
+            dados.add(
+                    new PatrimonyDataPoint(
+                            legenda,
+                            patrimonio
+                    )
+            );
+        }
+
+        return dados;
     }
 
     // ---------------------------------------------------------
@@ -356,8 +490,6 @@ public class Home extends AppCompatActivity {
 
                 String tipo = item.optString("type", "");
 
-                // Considera somente receita, despesa
-                // e despesa no crédito.
                 if (!tipo.equals("income")
                         && !tipo.equals("expense")
                         && !tipo.equals("installment")) {
@@ -383,7 +515,6 @@ public class Home extends AppCompatActivity {
 
                 String categoria = "";
                 String conta = "";
-                String descricao = "";
 
                 JSONObject categoriaJson =
                         metadata.optJSONObject("category");
@@ -415,7 +546,7 @@ public class Home extends AppCompatActivity {
                     }
                 }
 
-                descricao = metadata.optString(
+                String descricao = metadata.optString(
                         "description",
                         ""
                 );
@@ -425,24 +556,18 @@ public class Home extends AppCompatActivity {
                 switch (tipo) {
 
                     case "income":
-
                         tipoMovimentacao =
                                 Movimentacao.Tipo.RECEITA;
-
                         break;
 
                     case "expense":
-
                         tipoMovimentacao =
                                 Movimentacao.Tipo.DESPESA;
-
                         break;
 
                     case "installment":
-
                         tipoMovimentacao =
                                 Movimentacao.Tipo.CREDITO;
-
                         break;
 
                     default:
@@ -471,7 +596,6 @@ public class Home extends AppCompatActivity {
             }
         }
 
-        // Ordena do mais recente para o mais antigo.
         Collections.sort(
                 movimentacoes,
                 (a, b) -> b.data.compareTo(a.data)
@@ -575,10 +699,6 @@ public class Home extends AppCompatActivity {
         JSONObject resultado =
                 new JSONObject(response.getBody());
 
-        // -----------------------------------------------------
-        // TOTAIS DO MÊS
-        // -----------------------------------------------------
-
         JSONObject report =
                 resultado.optJSONObject("report");
 
@@ -608,10 +728,6 @@ public class Home extends AppCompatActivity {
         final double receitasFinal = totalReceitas;
         final double despesasFinal = totalDespesas;
 
-        // -----------------------------------------------------
-        // ÚLTIMOS LANÇAMENTOS
-        // -----------------------------------------------------
-
         JSONArray grupos =
                 resultado.optJSONArray("transactions");
 
@@ -627,6 +743,10 @@ public class Home extends AppCompatActivity {
                 ultimosLancamentos;
 
         runOnUiThread(() -> {
+
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
 
             txtTotalReceitas.setText(
                     formatoMoeda.format(receitasFinal)
@@ -649,12 +769,12 @@ public class Home extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------
-    // CONSULTA DAS MOVIMENTAÇÕES E TOTAIS DO MÊS
+    // CONSULTAS DA HOME
     // ---------------------------------------------------------
 
     private void carregarDadosHome() {
 
-        // Consulta do usuário.
+        // Usuário.
         executor.execute(() -> {
 
             try {
@@ -663,13 +783,13 @@ public class Home extends AppCompatActivity {
 
             } catch (Exception e) {
 
-                Log.e(
-                        TAG,
-                        "Erro ao carregar usuário",
-                        e
-                );
+                Log.e(TAG, "Erro ao carregar usuário", e);
 
                 runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
 
                     txtNomeUsuario.setText("Usuário!");
 
@@ -678,7 +798,7 @@ public class Home extends AppCompatActivity {
             }
         });
 
-        // Consulta do patrimônio.
+        // Patrimônio atual.
         executor.execute(() -> {
 
             try {
@@ -687,13 +807,13 @@ public class Home extends AppCompatActivity {
 
             } catch (Exception e) {
 
-                Log.e(
-                        TAG,
-                        "Erro ao carregar patrimônio",
-                        e
-                );
+                Log.e(TAG, "Erro ao carregar patrimônio", e);
 
                 runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
 
                     txtSaldo.setText("—");
 
@@ -702,7 +822,7 @@ public class Home extends AppCompatActivity {
             }
         });
 
-        // Consulta das movimentações e dos totais.
+        // Movimentações e totais do mês.
         executor.execute(() -> {
 
             try {
@@ -711,13 +831,13 @@ public class Home extends AppCompatActivity {
 
             } catch (Exception e) {
 
-                Log.e(
-                        TAG,
-                        "Erro ao carregar movimentações",
-                        e
-                );
+                Log.e(TAG, "Erro ao carregar movimentações", e);
 
                 runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
 
                     txtTotalReceitas.setText("—");
                     txtTotalDespesas.setText("—");
@@ -732,10 +852,38 @@ public class Home extends AppCompatActivity {
                 });
             }
         });
+
+        // Evolução patrimonial do mês atual.
+        executor.execute(() -> {
+
+            try {
+
+                carregarEvolucaoPatrimonio();
+
+            } catch (Exception e) {
+
+                Log.e(
+                        TAG,
+                        "Erro ao carregar gráfico de evolução patrimonial",
+                        e
+                );
+
+                runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    graficoEvolucaoPatrimonio.atualizarDados(
+                            new ArrayList<>()
+                    );
+                });
+            }
+        });
     }
 
     // ---------------------------------------------------------
-    // CARREGAMENTO GERAL
+    // NAVEGAÇÃO
     // ---------------------------------------------------------
 
     private void configurarNavegacao() {
@@ -782,19 +930,15 @@ public class Home extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------
-    // NAVEGAÇÃO
+    // CICLO DE VIDA
     // ---------------------------------------------------------
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
 
-        executor.shutdown();
+        executor.shutdownNow();
     }
-
-    // ---------------------------------------------------------
-    // CICLO DE VIDA
-    // ---------------------------------------------------------
 
     private static class MovimentacaoComData {
 
